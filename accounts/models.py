@@ -10,7 +10,7 @@ class CustomUser(AbstractUser):
     is_superuser = models.BooleanField(default=False)
     
     USERNAME_FIELD = "email"
-    REQUIRED_FIELDS = ["email"]
+    REQUIRED_FIELDS = []
     
     create_at = models.DateTimeField(auto_now_add=True)
     update_at = models.DateTimeField(auto_now=True)
