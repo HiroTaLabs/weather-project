@@ -50,6 +50,8 @@ INSTALLED_APPS = [
     #
     "rest_framework",
     "drf_spectacular",
+    #
+    "accounts",
 ]
 
 MIDDLEWARE = [
@@ -144,11 +146,19 @@ MAILERS = {
     },
 }
 
+# custom user model
+AUTH_USER_MODEL = 'accounts.CustomUser'
+
 # rest framework
 
 REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.DjangoModelPermissionsOrAnonReadOnly"
+    ],
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        "rest_framework.authentication.BasicAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
