@@ -10,7 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
-from pathlib import Path
+from datetime import timedelta
 import environ
 import os
 
@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     #
     "rest_framework",
     "drf_spectacular",
+    "rest_framework_simplejwt",
     #
     "accounts",
 ]
@@ -147,6 +148,7 @@ MAILERS = {
 }
 
 # custom user model
+
 AUTH_USER_MODEL = 'accounts.CustomUser'
 
 # rest framework
@@ -161,6 +163,15 @@ REST_FRAMEWORK = {
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+}
+
+
+# JWT config
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    'AUTH_HEADER_TYPES': ('Bearer',),
 }
 
 # drf spectacular
