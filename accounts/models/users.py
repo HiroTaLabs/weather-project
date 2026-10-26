@@ -3,7 +3,22 @@ from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.db import models
 
 class CustomUserManager(BaseUserManager):
+    """Create users for the custom email-based user model."""
     def create_user(self, email, username, password, **extra_fields):
+        """Create and save a regular user with a normalized email address.
+
+        Args:
+            email: The user's email address, used as the login identifier.
+            username: The user's unique username.
+            password: The raw password, which is hashed before storage.
+            **extra_fields: Additional model fields to set on the user.
+
+        Raises:
+            ValueError: If the email address or username is missing.
+
+        Returns:
+            The newly created user instance.
+        """
         if not email:
             raise ValueError("the email must be set sweetheart")
         if not username:
@@ -15,6 +30,21 @@ class CustomUserManager(BaseUserManager):
         return user
     
     def create_superuser(self, email, username, password, **extra_fields):
+        """Create and save a superuser with required administrative privileges.
+
+        Args:
+            email: The superuser's email address.
+            username: The superuser's unique username.
+            password: The raw password, which is hashed before storage.
+            **extra_fields: Additional model fields to set on the superuser.
+
+        Raises:
+            ValueError: If email or username is missing, or if the resulting
+                user is not staff, a superuser, or verified.
+
+        Returns:
+            The newly created superuser instance.
+        """
         extra_fields.setdefault("is_active", True)
         extra_fields.setdefault("is_staff", True)
         extra_fields.setdefault("is_superuser", True)
