@@ -3,6 +3,11 @@ from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.db import models
 
 class CustomUser(AbstractUser):
+    """Custom user model that uses email as the authentication identifier.
+
+    Usernames remain available as unique display names, while each account
+    must have a unique email address.
+    """
     username_validator = UnicodeUsernameValidator()
     
     username = models.CharField(
