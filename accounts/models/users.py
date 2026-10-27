@@ -84,7 +84,7 @@ class CustomUser(AbstractUser):
     is_verified = models.BooleanField(default=False)
     
     USERNAME_FIELD = "email"
-    REQUIRED_FIELDS = []
+    REQUIRED_FIELDS = ["username"]
     
     create_at = models.DateTimeField(auto_now_add=True)
     update_at = models.DateTimeField(auto_now=True)
