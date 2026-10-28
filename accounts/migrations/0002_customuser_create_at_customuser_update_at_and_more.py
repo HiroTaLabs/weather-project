@@ -13,7 +13,9 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="customuser",
             name="create_at",
-            field=models.DateTimeField(auto_now_add=True, default='2027-10-25 09:37:00'),
+            field=models.DateTimeField(
+                auto_now_add=True, default="2027-10-25 09:37:00"
+            ),
             preserve_default=False,
         ),
         migrations.AddField(

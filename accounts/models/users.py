@@ -2,8 +2,10 @@ from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.db import models
 
+
 class CustomUserManager(BaseUserManager):
     """Create users for the custom email-based user model."""
+
     def create_user(self, email, username, password, **extra_fields):
         """Create and save a regular user with a normalized email address.
 
@@ -28,7 +30,7 @@ class CustomUserManager(BaseUserManager):
         user.set_password(password)
         user.save()
         return user
-    
+
     def create_superuser(self, email, username, password, **extra_fields):
         """Create and save a superuser with required administrative privileges.
 
@@ -57,21 +59,21 @@ class CustomUserManager(BaseUserManager):
             raise ValueError("superuser must have is_verified=True")
         return self.create_user(email, username, password, **extra_fields)
 
+
 class CustomUser(AbstractUser):
     """Custom user model that uses email as the authentication identifier.
 
     Usernames remain available as unique display names, while each account
     must have a unique email address.
     """
+
     username_validator = UnicodeUsernameValidator()
-    
+
     username = models.CharField(
         "username",
         max_length=150,
         unique=True,
-        help_text=
-            "Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only."
-        ,
+        help_text="Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.",
         validators=[username_validator],
         error_messages={
             "unique": "A user with that username already exists.",
@@ -82,14 +84,14 @@ class CustomUser(AbstractUser):
     is_staff = models.BooleanField(default=False)
     is_superuser = models.BooleanField(default=False)
     is_verified = models.BooleanField(default=False)
-    
+
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]
-    
+
     create_at = models.DateTimeField(auto_now_add=True)
     update_at = models.DateTimeField(auto_now=True)
-    
-    objects=CustomUserManager()
-    
+
+    objects = CustomUserManager()
+
     def __str__(self):
         return self.username

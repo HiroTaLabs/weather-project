@@ -1,5 +1,6 @@
 from django.db import models
 
+
 class City(models.Model):
     geoname_id = models.PositiveIntegerField(unique=True)
     name = models.CharField(max_length=200, db_index=True)
