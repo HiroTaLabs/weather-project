@@ -1,3 +1,5 @@
+"""Import populated places from the GeoNames cities15000 dataset."""
+
 import urllib.request, zipfile, io, csv
 from django.core.management.base import BaseCommand
 
@@ -6,9 +8,19 @@ from locations.models import City
 URL = "https://download.geonames.org/export/dump/cities15000.zip"
 
 class Command(BaseCommand):
+    """Download GeoNames city data and add missing cities to the database.
+
+    Existing records are preserved because the import uses
+    ``bulk_create(..., ignore_conflicts=True)``.
+    """
     help = "Download GeoNames cities and load them into the DB"
     
     def handle(self, *args, **options):
+        """Fetch, parse, and bulk-insert the GeoNames city dataset.
+
+        Reports the number of dataset rows processed and the total city count
+        before and after the import.
+        """
         raw = urllib.request.urlopen(URL).read()
 
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
