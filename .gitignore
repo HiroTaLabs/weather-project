@@ -204,6 +204,7 @@ cython_debug/
 # .vscode/
 # Temporary file for partial code execution
 tempCodeRunnerFile.py
+.vscode
 
 # Ruff stuff:
 .ruff_cache/
@@ -217,8 +218,4 @@ marimo/_lsp/
 __marimo__/
 
 # Streamlit
-<<<<<<< HEAD
 .streamlit/secrets.toml
-=======
-.streamlit/secrets.toml
->>>>>>> 6dabfd6401a83989826d5f2639d7e0e2bd042988
