@@ -3,15 +3,15 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework import status
 
-from .serializers import SingUpSerializer
+from .serializers import SignUpSerializer
 
 
-class SingUpApiView(APIView):
+class SignUpApiView(APIView):
     permission_classes = [AllowAny]
-    serializer_class = SingUpSerializer
+    serializer_class = SignUpSerializer
 
     def post(self, request, *args, **kwargs):
-        serializer = SingUpSerializer(data=request.data)
+        serializer = SignUpSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         return Response(

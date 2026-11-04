@@ -5,7 +5,7 @@ from django.contrib.auth.password_validation import validate_password
 from .models import CustomUser
 
 
-class SingUpSerializer(serializers.ModelSerializer):
+class SignUpSerializer(serializers.ModelSerializer):
     password1 = serializers.CharField(write_only=True, required=True)
 
     class Meta:
