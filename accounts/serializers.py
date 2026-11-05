@@ -1,6 +1,7 @@
 from django.core import exceptions
 from rest_framework import serializers
 from django.contrib.auth.password_validation import validate_password
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import CustomUser
 
@@ -36,3 +37,17 @@ class SignUpSerializer(serializers.ModelSerializer):
         validated_data.pop("password1", None)
 
         return CustomUser.objects.create_user(**validated_data)
+
+class LogoutSerializer(serializers.Serializer):
+    refresh = serializers.CharField(required=True)
+    
+    def validate(self, attrs):
+        self.token = attrs.get("refresh")
+        return attrs
+    
+    def save(self, **kwargs):
+        try:
+            refresh_token = RefreshToken(self.token)
+            refresh_token.blacklist()
+        except Exception as e:
+            raise serializers.ValidationError({"error": "Invalid or expired token."})
