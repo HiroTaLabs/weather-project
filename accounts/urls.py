@@ -9,8 +9,14 @@ from rest_framework_simplejwt.views import (
 from . import views
 
 urlpatterns = [
+    # Authentication endpoints
     path("sign-up/", views.SignUpApiView.as_view(), name="sign-up"),
     path("logout/", views.LogoutApiView.as_view(), name="logout"),
+    
+    # password change endpoint
+    path("change-password/", views.ChangePasswordApiView.as_view(), name="change-password"),
+    
+    # JWT token endpoints
     path('token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('token/verify/', TokenVerifyView.as_view(), name='token_verify'),
