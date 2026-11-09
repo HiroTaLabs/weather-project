@@ -17,10 +17,25 @@ User = get_user_model()
 
 
 class SignUpApiView(APIView):
+    """Register a user and return an access and refresh token pair.
+
+    Registration is public. Request data is validated by ``SignUpSerializer``;
+    invalid input receives the standard DRF validation response.
+    """
     permission_classes = [AllowAny]
     serializer_class = SignUpSerializer
 
     def post(self, request, *args, **kwargs):
+        """Create a user from the submitted registration data.
+
+        Args:
+            request: The HTTP request containing the registration fields.
+            *args: Additional positional arguments passed by Django REST Framework.
+            **kwargs: Additional keyword arguments passed by Django REST Framework.
+
+        Returns:
+            A 201 response containing the serialized user and JWT tokens.
+        """
         serializer = self.serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
@@ -39,10 +54,22 @@ class SignUpApiView(APIView):
 
 
 class LogoutApiView(APIView):
+    """Log out an authenticated user by blacklisting a refresh token."""
     permission_classes = [IsAuthenticated]
     serializer_class = LogoutSerializer
 
     def post(self, request, *args, **kwargs):
+        """Validate and blacklist the submitted refresh token.
+
+        Args:
+            request: An authenticated request containing a refresh token.
+            *args: Additional positional arguments passed by Django REST Framework.
+            **kwargs: Additional keyword arguments passed by Django REST Framework.
+
+        Returns:
+            A 205 response when logout succeeds, or a 400 response if
+            blacklisting fails. Authentication failures are handled by DRF.
+        """
         serializer = self.serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
@@ -57,10 +84,22 @@ class LogoutApiView(APIView):
 
 
 class ChangePasswordApiView(APIView):
+    """Change the password of the currently authenticated user."""
     serializer_class = ChangePasswordSerializer
     permission_classes = [IsAuthenticated]
 
     def post(self, request, *args, **kwargs):
+        """Validate the current password and save a new password.
+
+        Args:
+            request: An authenticated request containing the old and new passwords.
+            *args: Additional positional arguments passed by Django REST Framework.
+            **kwargs: Additional keyword arguments passed by Django REST Framework.
+
+        Returns:
+            A 200 response when the password is changed. Invalid input is
+            returned as a DRF validation response.
+        """
         serializer = self.serializer_class(
             data=request.data, context={"request": request}
         )
@@ -76,15 +115,23 @@ class ChangePasswordApiView(APIView):
 
 
 class PasswordResetToken(tokens.Token):
+    """Represent a short-lived token for a password-reset flow.
+
+    The token includes a fingerprint of the user's current encoded password,
+    allowing a confirmation endpoint to reject it after the password changes.
+    """
     token_type = 'password_reset'
     lifetime = timedelta(minutes=15)
     
     @classmethod
     def for_user(cls, user):
-        """
-        Generate a reset password token for the given user.
-        The token will include a hash of the user's current password to ensure that
-        the token becomes invalid if the user changes their password.
+        """Create a reset token tied to the user's current password hash.
+
+        Args:
+            user: The account for which the reset token is generated.
+
+        Returns:
+            A signed password-reset token with a ``pwd_hash`` claim.
         """
         token = super().for_user(user)
         password_hash_snippet = hashlib.sha256(user.password.encode()).hexdigest()[:8]
@@ -93,10 +140,27 @@ class PasswordResetToken(tokens.Token):
         return token
     
 class ResetPasswordApiView(generics.GenericAPIView):
+    """Request a password-reset token for an email address.
+
+    The endpoint returns the same response whether or not an account exists,
+    to avoid disclosing registered email addresses. In the current test setup,
+    the reset token is sent by email using Django's configured mail backend.
+    """
     serializer_class = ResetPasswordserializer
     permission_classes = [AllowAny]
 
     def post(self, request, *args, **kwargs):
+        """Validate the email and send a reset token when the account exists.
+
+        Args:
+            request: The HTTP request containing the email address.
+            *args: Additional positional arguments passed by Django REST Framework.
+            **kwargs: Additional keyword arguments passed by Django REST Framework.
+
+        Returns:
+            A 200 response with a generic message that does not reveal whether
+            the email is associated with an account.
+        """
         serializer = self.serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
