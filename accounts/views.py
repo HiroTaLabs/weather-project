@@ -1,11 +1,15 @@
+import hashlib
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail 
+
 from rest_framework.views import APIView
 from rest_framework import generics
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
-from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt import tokens
 
 from .serializers import ChangePasswordSerializer, ResetPasswordserializer, SignUpSerializer, LogoutSerializer
 
@@ -20,7 +24,7 @@ class SignUpApiView(APIView):
         serializer = self.serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-        refresh = RefreshToken.for_user(user)
+        refresh = tokens.RefreshToken.for_user(user)
         return Response(
             {
                 "message": "User created successfully",
@@ -68,21 +72,53 @@ class ChangePasswordApiView(APIView):
                 "message": "Congratulations sweetheart, Password changed successfully",
             },
             status=status.HTTP_200_OK,
-        )
+        )   
 
+
+class PasswordResetToken(tokens.Token):
+    token_type = 'password_reset'
+    lifetime = timedelta(minutes=15)
+    
+    @classmethod
+    def for_user(cls, user):
+        """
+        Generate a reset password token for the given user.
+        The token will include a hash of the user's current password to ensure that
+        the token becomes invalid if the user changes their password.
+        """
+        token = super().for_user(user)
+        password_hash_snippet = hashlib.sha256(user.password.encode()).hexdigest()[:8]
+        token['pwd_hash'] = password_hash_snippet
+        
+        return token
+    
 class ResetPasswordApiView(generics.GenericAPIView):
     serializer_class = ResetPasswordserializer
     permission_classes = [AllowAny]
 
     def post(self, request, *args, **kwargs):
-        send_mail(
-            "Subject here",
-            "Hello world!!!.",
-            "from@example.com",
-            ["to@example.com"],
-            fail_silently=False,
-        )
+        serializer = self.serializer_class(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"]
+
+        user = User.objects.filter(email__iexact=email).first()
+        if user is not None:
+            reset_token = PasswordResetToken.for_user(user=user)
+            send_mail(
+                "Weather API password reset, here's a reset link for you honey",
+                f"Your reset token is here dearest: {str(reset_token)}",
+                "from@example.com",
+                [email],
+                fail_silently=False,
+            )
+
         return Response(
-            {'message': 'Email sent successfully!'},
+            {
+                "details": (
+                    "If an account exists for this email, a password reset "
+                    "message will be sent, be patient and check your email inbox, sweetie. If you don't see it, please check your spam folder."
+                )
+            },
             status=status.HTTP_200_OK,
         )
+        
