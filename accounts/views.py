@@ -2,7 +2,7 @@ import hashlib
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-from django.core.mail import send_mail 
+from django.core.mail import send_mail
 
 from rest_framework.views import APIView
 from rest_framework import generics
@@ -11,7 +11,12 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework_simplejwt import tokens
 
-from .serializers import ChangePasswordSerializer, ResetPasswordserializer, SignUpSerializer, LogoutSerializer
+from .serializers import (
+    ChangePasswordSerializer,
+    ResetPasswordserializer,
+    SignUpSerializer,
+    LogoutSerializer,
+)
 
 User = get_user_model()
 
@@ -22,6 +27,7 @@ class SignUpApiView(APIView):
     Registration is public. Request data is validated by ``SignUpSerializer``;
     invalid input receives the standard DRF validation response.
     """
+
     permission_classes = [AllowAny]
     serializer_class = SignUpSerializer
 
@@ -55,6 +61,7 @@ class SignUpApiView(APIView):
 
 class LogoutApiView(APIView):
     """Log out an authenticated user by blacklisting a refresh token."""
+
     permission_classes = [IsAuthenticated]
     serializer_class = LogoutSerializer
 
@@ -85,6 +92,7 @@ class LogoutApiView(APIView):
 
 class ChangePasswordApiView(APIView):
     """Change the password of the currently authenticated user."""
+
     serializer_class = ChangePasswordSerializer
     permission_classes = [IsAuthenticated]
 
@@ -111,7 +119,7 @@ class ChangePasswordApiView(APIView):
                 "message": "Congratulations sweetheart, Password changed successfully",
             },
             status=status.HTTP_200_OK,
-        )   
+        )
 
 
 class PasswordResetToken(tokens.Token):
@@ -120,9 +128,10 @@ class PasswordResetToken(tokens.Token):
     The token includes a fingerprint of the user's current encoded password,
     allowing a confirmation endpoint to reject it after the password changes.
     """
-    token_type = 'password_reset'
+
+    token_type = "password_reset"
     lifetime = timedelta(minutes=15)
-    
+
     @classmethod
     def for_user(cls, user):
         """Create a reset token tied to the user's current password hash.
@@ -135,10 +144,11 @@ class PasswordResetToken(tokens.Token):
         """
         token = super().for_user(user)
         password_hash_snippet = hashlib.sha256(user.password.encode()).hexdigest()[:8]
-        token['pwd_hash'] = password_hash_snippet
-        
+        token["pwd_hash"] = password_hash_snippet
+
         return token
-    
+
+
 class ResetPasswordApiView(generics.GenericAPIView):
     """Request a password-reset token for an email address.
 
@@ -146,6 +156,7 @@ class ResetPasswordApiView(generics.GenericAPIView):
     to avoid disclosing registered email addresses. In the current test setup,
     the reset token is sent by email using Django's configured mail backend.
     """
+
     serializer_class = ResetPasswordserializer
     permission_classes = [AllowAny]
 
@@ -185,4 +196,3 @@ class ResetPasswordApiView(generics.GenericAPIView):
             },
             status=status.HTTP_200_OK,
         )
-        
