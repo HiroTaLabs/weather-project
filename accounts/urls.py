@@ -18,7 +18,9 @@ urlpatterns = [
         views.ChangePasswordApiView.as_view(),
         name="change-password",
     ),
-    path("reset-password/", views.ResetPasswordApiView.as_view(), name="reset-password"),
+    path(
+        "reset-password/", views.ResetPasswordApiView.as_view(), name="reset-password"
+    ),
     # JWT token endpoints
     path("token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
