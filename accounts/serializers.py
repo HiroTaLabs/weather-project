@@ -169,9 +169,8 @@ class ChangePasswordSerializer(serializers.Serializer):
         user.save()
         return user
 
+
 class ResetPasswordserializer(serializers.Serializer):
     """Validate the email address submitted to request a password reset."""
 
     email = serializers.EmailField(required=True)
-        
-        
