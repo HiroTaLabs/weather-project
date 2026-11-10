@@ -1,6 +1,3 @@
-import hashlib
-from datetime import timedelta
-
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
 
@@ -16,7 +13,10 @@ from .serializers import (
     ResetPasswordserializer,
     SignUpSerializer,
     LogoutSerializer,
+    ResetPasswordConfirmSerializer,
 )
+
+from .tokens import PasswordResetToken
 
 User = get_user_model()
 
@@ -122,33 +122,6 @@ class ChangePasswordApiView(APIView):
         )
 
 
-class PasswordResetToken(tokens.Token):
-    """Represent a short-lived token for a password-reset flow.
-
-    The token includes a fingerprint of the user's current encoded password,
-    allowing a confirmation endpoint to reject it after the password changes.
-    """
-
-    token_type = "password_reset"
-    lifetime = timedelta(minutes=15)
-
-    @classmethod
-    def for_user(cls, user):
-        """Create a reset token tied to the user's current password hash.
-
-        Args:
-            user: The account for which the reset token is generated.
-
-        Returns:
-            A signed password-reset token with a ``pwd_hash`` claim.
-        """
-        token = super().for_user(user)
-        password_hash_snippet = hashlib.sha256(user.password.encode()).hexdigest()[:8]
-        token["pwd_hash"] = password_hash_snippet
-
-        return token
-
-
 class ResetPasswordApiView(generics.GenericAPIView):
     """Request a password-reset token for an email address.
 
@@ -196,3 +169,18 @@ class ResetPasswordApiView(generics.GenericAPIView):
             },
             status=status.HTTP_200_OK,
         )
+
+class ResetPasswordConfirmApiView(APIView):
+    permission_classes = [AllowAny]
+    serializer_class = ResetPasswordConfirmSerializer
+    
+    def post(self, request, *args, **kwargs):
+        serializer = self.serializer_class(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        
+        return Response(
+            {"message": "Password has been reset successfully. You can now log in."},
+            status=status.HTTP_200_OK,
+        )
+        
