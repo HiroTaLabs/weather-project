@@ -185,7 +185,6 @@ class ResetPasswordserializer(serializers.Serializer):
 
 
 class ResetPasswordConfirmSerializer(serializers.Serializer):
-    token = serializers.CharField(write_only=True, required=True)
     new_password = serializers.RegexField(
             regex=r"^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&_\-])[A-Za-z\d@$!%*?&_\-,]{6,}$",
             error_messages={
@@ -211,7 +210,7 @@ class ResetPasswordConfirmSerializer(serializers.Serializer):
         except exceptions.ValidationError as e:
             raise serializers.ValidationError({"new_password": list(e.messages)})
         
-        token = attrs.get("token")
+        token = self.context.get("token")
         
         try:
             validate_token = UntypedToken(token)
