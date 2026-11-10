@@ -175,7 +175,12 @@ class ResetPasswordConfirmApiView(APIView):
     serializer_class = ResetPasswordConfirmSerializer
     
     def post(self, request, *args, **kwargs):
-        serializer = self.serializer_class(data=request.data)
+        token = kwargs.get("token")
+        
+        serializer = self.serializer_class(
+            data=request.data,
+            context={"token": token}
+            )
         serializer.is_valid(raise_exception=True)
         serializer.save()
         
