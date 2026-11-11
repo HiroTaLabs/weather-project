@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
+from django.urls import reverse
 
 from rest_framework.views import APIView
 from rest_framework import generics
@@ -7,6 +8,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework_simplejwt import tokens
+from rest_framework_simplejwt.exceptions import TokenError
 
 from .serializers import (
     ChangePasswordSerializer,
@@ -150,12 +152,15 @@ class ResetPasswordApiView(generics.GenericAPIView):
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
 
-        user = serializer.validated_data["user"]
+        user = User.objects.filter(email__iexact=email).first()
         if user is not None:
             reset_token = PasswordResetToken.for_user(user=user)
+            reset_path = reverse(
+                "reset-password-confirm", kwargs={"token": str(reset_token)}
+            )
             send_mail(
                 "Weather API password reset, here's a reset link for you honey",
-                f"http://127.0.0.1:8000/api/accounts/reset-password/confirm/{str(reset_token)}",
+                request.build_absolute_uri(reset_path),
                 "from@example.com",
                 [email],
                 fail_silently=False,
@@ -172,10 +177,13 @@ class ResetPasswordApiView(generics.GenericAPIView):
         )
 
 class ResetPasswordConfirmApiView(APIView):
+    """Confirm a password reset using the token delivered by email."""
+
     permission_classes = [AllowAny]
     serializer_class = ResetPasswordConfirmSerializer
     
     def post(self, request, *args, **kwargs):
+        """Validate the reset token and save the user's new password."""
         token = kwargs.get("token")
         
         serializer = self.serializer_class(
@@ -191,10 +199,13 @@ class ResetPasswordConfirmApiView(APIView):
         )
         
 class SendActivationApiView(APIView):
+    """Send an email-verification message to the authenticated user."""
+
     permission_classes = [IsAuthenticated]
     serializer_class = SendActivationSerializer
     
     def post(self, request, *args, **kwargs):
+        """Send a short-lived activation link if the account is unverified."""
         serializer = self.serializer_class(
             data=request.data, 
             context={"request": request}
@@ -203,9 +214,12 @@ class SendActivationApiView(APIView):
         user = request.user
     
         activation_token = SendActivationToken.for_user(user=user)
+        activation_path = reverse(
+            "activation-confirm", kwargs={"token": str(activation_token)}
+        )
         send_mail(
-            "Weather API Activation email, looks like you seriously want to join us dear",
-            f"http://127.0.0.1:8000/api/accounts/send-activation/confirm/{str(activation_token)}",
+            "Verify your Weather API email address",
+            request.build_absolute_uri(activation_path),
             "from@example.com",
             [user.email],
             fail_silently=False,
@@ -214,10 +228,40 @@ class SendActivationApiView(APIView):
         return Response(
             {
                 "details": (
-                    "If an account exists for this email, a Activation"
-                    "message will be sent, be patient and check your email inbox, sweetie. If you don't see it, please check your spam folder."
+                    "If your account is not verified, a verification message "
+                    "will be sent. Check your inbox and spam folder."
                 )
             },
             status=status.HTTP_200_OK,
         )
-    
+
+class ConfirmApiViewActivation(APIView):
+    """Public endpoint that verifies an account from its email token."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request, token, *args, **kwargs):
+        """Validate the activation token and mark its account as verified."""
+        try:
+            activation_token = SendActivationToken(token)
+            user_id = activation_token["user_id"]
+            user_obj = User.objects.get(pk=user_id)
+        except (TokenError, KeyError, User.DoesNotExist):
+            return Response(
+                {"details": "This activation link is invalid or has expired."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if user_obj.is_verified:
+            return Response(
+                {"details": "This account has already been verified."},
+                status=status.HTTP_200_OK,
+            )
+
+        user_obj.is_verified = True
+        user_obj.save(update_fields=["is_verified"])
+        
+        return Response(
+            {"details": "Your account has been verified successfully."},
+            status=status.HTTP_200_OK,
+        )
