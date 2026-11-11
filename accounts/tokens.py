@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from rest_framework_simplejwt import tokens
 
+
 class PasswordResetToken(tokens.Token):
     """Represent a short-lived token for a password-reset flow.
 
@@ -30,5 +31,7 @@ class PasswordResetToken(tokens.Token):
         return token
     
 class SendActivationToken(tokens.Token):
-    token_type = "Activation"
+    """Represent a short-lived token for verifying an email address."""
+
+    token_type = "email_activation"
     lifetime = timedelta(minutes=15)
