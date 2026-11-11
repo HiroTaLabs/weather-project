@@ -31,7 +31,7 @@ class PasswordResetToken(tokens.Token):
         return token
     
 class SendActivationToken(tokens.Token):
-    """Represent a short-lived token for verifying an email address."""
+    """Represent a short-lived token used to verify an email address."""
 
     token_type = "email_activation"
     lifetime = timedelta(minutes=15)
