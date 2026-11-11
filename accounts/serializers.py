@@ -185,6 +185,13 @@ class ResetPasswordserializer(serializers.Serializer):
 
 
 class ResetPasswordConfirmSerializer(serializers.Serializer):
+    """Validate a reset token and set a new password for its account.
+
+    The reset token is supplied through serializer context by the confirmation
+    view. It must be signed, unexpired, intended for password reset, and tied
+    to the user's current password hash.
+    """
+
     new_password = serializers.RegexField(
             regex=r"^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&_\-])[A-Za-z\d@$!%*?&_\-,]{6,}$",
             error_messages={
@@ -196,6 +203,19 @@ class ResetPasswordConfirmSerializer(serializers.Serializer):
     confirm_password = serializers.CharField(write_only=True, required=True)
     
     def validate(self, attrs):
+        """Validate password confirmation, strength, and reset-token claims.
+
+        Args:
+            attrs: Submitted new password and confirmation values.
+
+        Raises:
+            serializers.ValidationError: If the passwords do not match, the
+                new password fails configured validators, or the token is
+                invalid, expired, used, or references no account.
+
+        Returns:
+            Validated data including the account associated with the token.
+        """
         if attrs["new_password"] != attrs["confirm_password"]:
             raise serializers.ValidationError(
                 {
@@ -233,6 +253,14 @@ class ResetPasswordConfirmSerializer(serializers.Serializer):
         return attrs
     
     def save(self, **kwargs):
+        """Hash and save the new password for the token's account.
+
+        Returns:
+            The user whose password was reset.
+
+        Raises:
+            serializers.ValidationError: If validation did not attach a user.
+        """
         user = self.validated_data.get("user")
         if not user:
             raise serializers.ValidationError({"details": "User does not exist."})
@@ -242,7 +270,21 @@ class ResetPasswordConfirmSerializer(serializers.Serializer):
         return user
     
 class SendActivationSerializer(serializers.Serializer):
+    """Ensure the authenticated account still needs email verification."""
+
+
     def validate(self, attrs):
+        """Reject activation-email requests for already verified accounts.
+
+        Args:
+            attrs: Empty input data for the activation-email request.
+
+        Raises:
+            serializers.ValidationError: If the request user is already verified.
+
+        Returns:
+            The validated input data.
+        """
         user = self.context.get("request").user
         
         if user.is_verified:
