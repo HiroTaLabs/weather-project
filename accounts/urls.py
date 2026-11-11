@@ -37,6 +37,12 @@ urlpatterns = [
         name="activation",
     ),
     
+    path(
+        "send-activation/confirm/<str:token>/",
+        views.ConfirmApiViewActivation.as_view(),
+        name="activation-confirm",
+    ),
+    
     # JWT token endpoints
     
     path("token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
