@@ -28,3 +28,7 @@ class PasswordResetToken(tokens.Token):
         token["pwd_hash"] = password_hash_snippet
 
         return token
+    
+class SendActivationToken(tokens.Token):
+    token_type = "Activation"
+    lifetime = timedelta(minutes=15)
