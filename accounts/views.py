@@ -14,9 +14,10 @@ from .serializers import (
     SignUpSerializer,
     LogoutSerializer,
     ResetPasswordConfirmSerializer,
+    SendActivationSerializer,
 )
 
-from .tokens import PasswordResetToken
+from .tokens import PasswordResetToken, SendActivationToken
 
 User = get_user_model()
 
@@ -149,12 +150,12 @@ class ResetPasswordApiView(generics.GenericAPIView):
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
 
-        user = User.objects.filter(email__iexact=email).first()
+        user = serializer.validated_data["user"]
         if user is not None:
             reset_token = PasswordResetToken.for_user(user=user)
             send_mail(
                 "Weather API password reset, here's a reset link for you honey",
-                f"Your reset token is here dearest: {str(reset_token)}",
+                f"http://127.0.0.1:8000/api/accounts/reset-password/confirm/{str(reset_token)}",
                 "from@example.com",
                 [email],
                 fail_silently=False,
@@ -189,3 +190,34 @@ class ResetPasswordConfirmApiView(APIView):
             status=status.HTTP_200_OK,
         )
         
+class SendActivationApiView(APIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = SendActivationSerializer
+    
+    def post(self, request, *args, **kwargs):
+        serializer = self.serializer_class(
+            data=request.data, 
+            context={"request": request}
+        )
+        serializer.is_valid(raise_exception=True)
+        user = request.user
+    
+        activation_token = SendActivationToken.for_user(user=user)
+        send_mail(
+            "Weather API Activation email, looks like you seriously want to join us dear",
+            f"http://127.0.0.1:8000/api/accounts/send-activation/confirm/{str(activation_token)}",
+            "from@example.com",
+            [user.email],
+            fail_silently=False,
+        )
+
+        return Response(
+            {
+                "details": (
+                    "If an account exists for this email, a Activation"
+                    "message will be sent, be patient and check your email inbox, sweetie. If you don't see it, please check your spam folder."
+                )
+            },
+            status=status.HTTP_200_OK,
+        )
+    
