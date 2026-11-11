@@ -178,13 +178,27 @@ class ResetPasswordApiView(generics.GenericAPIView):
         )
 
 class ResetPasswordConfirmApiView(APIView):
-    """Confirm a password reset using the token delivered by email."""
+    """Confirm a password reset using the token delivered by email.
+
+    This public endpoint accepts a new password and its confirmation. The
+    serializer validates the token and password before updating the account.
+    """
 
     permission_classes = [AllowAny]
     serializer_class = ResetPasswordConfirmSerializer
     
     def post(self, request, *args, **kwargs):
-        """Validate the reset token and save the user's new password."""
+        """Validate the submitted password and apply the reset token.
+
+        Args:
+            request: The request containing the new password and confirmation.
+            *args: Additional positional arguments passed by Django REST Framework.
+            **kwargs: URL arguments, including the password-reset token.
+
+        Returns:
+            A 200 response when the password is reset. Invalid tokens or
+            password data are returned as DRF validation errors.
+        """
         token = kwargs.get("token")
         
         serializer = self.serializer_class(
@@ -200,14 +214,28 @@ class ResetPasswordConfirmApiView(APIView):
         )
         
 class SendActivationApiView(APIView):
-    """Send or resend a verification message to the authenticated user."""
+    """Send or resend an email-verification message to the current user.
+
+    The endpoint requires authentication, rejects accounts that are already
+    verified, and applies a per-user request throttle.
+    """
 
     permission_classes = [IsAuthenticated]
     throttle_classes = [ActivationEmailThrottle]
     serializer_class = SendActivationSerializer
     
     def post(self, request, *args, **kwargs):
-        """Send a short-lived activation link if the account is unverified."""
+        """Create and email a short-lived activation link.
+
+        Args:
+            request: An authenticated request from the account to verify.
+            *args: Additional positional arguments passed by Django REST Framework.
+            **kwargs: Additional keyword arguments passed by Django REST Framework.
+
+        Returns:
+            A 200 response with a generic delivery message. Verified accounts
+            are rejected by the serializer and excessive requests are throttled.
+        """
         serializer = self.serializer_class(
             data=request.data, 
             context={"request": request}
@@ -243,7 +271,18 @@ class ConfirmApiViewActivation(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request, token, *args, **kwargs):
-        """Validate the activation token and mark its account as verified."""
+        """Validate the token and mark its associated account as verified.
+
+        Args:
+            request: The public HTTP request opened from the verification link.
+            token: The signed activation token from the URL.
+            *args: Additional positional arguments passed by Django REST Framework.
+            **kwargs: Additional keyword arguments passed by Django REST Framework.
+
+        Returns:
+            A 200 response when verification succeeds or was already completed;
+            a 400 response for an invalid or expired token.
+        """
         try:
             activation_token = SendActivationToken(token)
             user_id = activation_token["user_id"]
