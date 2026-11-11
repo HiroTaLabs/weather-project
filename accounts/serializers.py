@@ -227,7 +227,7 @@ class ResetPasswordConfirmSerializer(serializers.Serializer):
             
             attrs["user"] = user
             
-        except (TokenError, User.DoesNotExist):
+        except (TokenError, KeyError, User.DoesNotExist):
             raise serializers.ValidationError({"token": "Token is invalid or expired, sorry dearest."})
 
         return attrs
@@ -238,8 +238,6 @@ class ResetPasswordConfirmSerializer(serializers.Serializer):
             raise serializers.ValidationError({"details": "User does not exist."})
 
         user.set_password(self.validated_data["new_password"])
-        user.is_verified = True
-
         user.save()
         return user
     
