@@ -242,3 +242,14 @@ class ResetPasswordConfirmSerializer(serializers.Serializer):
 
         user.save()
         return user
+    
+class SendActivationSerializer(serializers.Serializer):
+    def validate(self, attrs):
+        user = self.context.get("request").user
+        
+        if user.is_verified:
+            raise serializers.ValidationError(
+                {"details": "This user is already verified, honey."}
+            )
+            
+        return attrs
