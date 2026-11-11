@@ -20,6 +20,7 @@ from .serializers import (
 )
 
 from .tokens import PasswordResetToken, SendActivationToken
+from .throttles import ActivationEmailThrottle
 
 User = get_user_model()
 
@@ -199,9 +200,10 @@ class ResetPasswordConfirmApiView(APIView):
         )
         
 class SendActivationApiView(APIView):
-    """Send an email-verification message to the authenticated user."""
+    """Send or resend a verification message to the authenticated user."""
 
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ActivationEmailThrottle]
     serializer_class = SendActivationSerializer
     
     def post(self, request, *args, **kwargs):
