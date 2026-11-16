@@ -26,6 +26,11 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Take environment variables from .env file
 environ.Env.read_env(os.path.join(BASE_DIR, ".env"))
 
+# Only list proxy addresses that are directly trusted to set forwarding headers.
+# When empty, IP-based throttles use the socket peer and ignore forwarded IPs.
+IPWARE_TRUSTED_PROXY_IPS = env.list("IPWARE_TRUSTED_PROXY_IPS", default=[])
+IPWARE_META_PRECEDENCE_ORDER = ("HTTP_X_FORWARDED_FOR", "REMOTE_ADDR")
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
