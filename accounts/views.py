@@ -20,7 +20,7 @@ from .serializers import (
 )
 
 from .tokens import PasswordResetToken, SendActivationToken
-from .throttles import ActivationEmailThrottle
+from .throttles import ActivationEmailThrottle, PasswordResetIPThrottle, PasswordResetThrottle
 
 User = get_user_model()
 
@@ -133,9 +133,10 @@ class ResetPasswordApiView(generics.GenericAPIView):
     to avoid disclosing registered email addresses. In the current test setup,
     the reset token is sent by email using Django's configured mail backend.
     """
-
+    
     serializer_class = ResetPasswordserializer
     permission_classes = [AllowAny]
+    throttle_classes = [PasswordResetIPThrottle, PasswordResetThrottle]
 
     def post(self, request, *args, **kwargs):
         """Validate the email and send a reset token when the account exists.
