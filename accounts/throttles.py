@@ -1,7 +1,18 @@
-from rest_framework.throttling import UserRateThrottle
+from rest_framework import throttling
+from ipware import get_client_ip
 
+class BaseIPThrottle(throttling.AnonRateThrottle):
+    def get_ident(self, request):
+        client_ip, is_routable = get_client_ip(request)
+        return client_ip or super().get_ident(request)
 
-class ActivationEmailThrottle(UserRateThrottle):
+class PasswordResetIPThrottle(BaseIPThrottle):
+    rate = "5/hour"
+    scope = "ip_password_reset"
+        
+
+class ActivationEmailThrottle(throttling.UserRateThrottle):
     """Limit activation-email requests per authenticated user."""
 
+    scope = "activation_email"
     rate = "3/hour"
