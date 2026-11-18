@@ -101,6 +101,8 @@ class PROFILEMODEL(TestCase):
                 password="TestPassword123"
             )
         
+        self.profile = Profile.objects.get(user=self.user)
+        
     def test_user_has_at_most_one_profile(self):
         self.assertTrue(Profile.objects.filter(user=self.user).exists())
         
@@ -108,16 +110,14 @@ class PROFILEMODEL(TestCase):
             Profile.objects.create(user=self.user)
             
     def test_profile_defaults(self):
-        profile = Profile.objects.get(user=self.user)
-        self.assertEqual(profile.preferred_units, Profile.TemperatureUnit.CELSIUS)
-        self.assertFalse(profile.email_weather_updates)
+        self.assertEqual(self.profile.preferred_units, Profile.TemperatureUnit.CELSIUS)
+        self.assertFalse(self.profile.email_weather_updates)
         
     def test_only_supported_temperature_units_accepted(self):
-        profile = Profile.objects.get(user=self.user)
-        profile.preferred_units = "I"
+        self.profile.preferred_units = "I"
         
         with self.assertRaises(ValidationError):
-            profile.full_clean()
+            self.profile.full_clean()
             
     def test_city_optional_and_deleting_city_clears_profile_city(self):
         city=City.objects.create(
@@ -127,15 +127,27 @@ class PROFILEMODEL(TestCase):
             lat=35.69439,
             lon=51.42151
             )
-        profile = Profile.objects.get(user=self.user)
-        profile.city = city
+    
+        self.profile.city = city
         
-        self.assertEqual(profile.city, city)
+        self.assertEqual(self.profile.city, city)
         
         city.delete()
-        profile.refresh_from_db()
-        self.assertIsNone(profile.city)
+        self.profile.refresh_from_db()
+        self.assertIsNone(self.profile.city)
+    
+    def test_profile_timestamps_populated_and_updated(self):
         
+        self.assertIsNotNone(self.profile.created_at)
+        self.assertIsNotNone(self.profile.updated_at)
+        
+        initial_updated_at = self.profile.updated_at
+        
+        self.profile.email_weather_updates = True
+        self.profile.save()
+        
+        self.profile.refresh_from_db()
+        self.assertGreaterEqual(self.profile.updated_at, initial_updated_at)
         
 # PROFILE MODEL
 # [ ] A user can have at most one profile.
