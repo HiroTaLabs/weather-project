@@ -2,13 +2,11 @@ from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
-from .models import users
-
 User = get_user_model()
 
 class UserModelTest(TestCase):
     def test_create_user(self):
-        user = users.CustomUser.objects.create_user(
+        user = User.objects.create_user(
             username="testUser",
             email="testemail@example.com",
             password="TestPassword123"
@@ -27,14 +25,14 @@ class UserModelTest(TestCase):
         
     def test_create_user_requires_email_and_username(self):
         with self.assertRaises(ValueError):
-            users.CustomUser.objects.create_user(
+            User.objects.create_user(
                 username="testUser",
                 email="",
                 password="TestPassword123"
             )
             
         with self.assertRaises(ValueError):
-            users.CustomUser.objects.create_user(
+            User.objects.create_user(
                 username="",
                 email="testemail@example.com",
                 password="TestPassword123"
