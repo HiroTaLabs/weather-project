@@ -1,0 +1,89 @@
+from django.test import TestCase
+from django.contrib.auth import get_user_model
+from django.db import IntegrityError
+
+User = get_user_model()
+
+class UserModelTest(TestCase):
+    """Test custom user creation, manager rules, and model configuration."""
+
+    def test_create_user(self):
+        """A regular user has the expected fields, password, and status flags."""
+        user = User.objects.create_user(
+            username="testUser",
+            email="testemail@example.com",
+            password="TestPassword123"
+        )
+    
+        self.assertEqual(user.email, "testemail@example.com")
+        self.assertEqual(user.username, "testUser")
+        
+        self.assertNotEqual(user.password, "TestPassword123")
+        self.assertTrue(user.check_password("TestPassword123"))
+        
+        self.assertTrue(user.is_active)
+        self.assertFalse(user.is_staff)
+        self.assertFalse(user.is_superuser)
+        self.assertFalse(user.is_verified)
+        
+        self.assertEqual(str(user), "testUser")
+        
+    def test_create_user_requires_email_and_username(self):
+        """User creation fails when either required identifier is missing."""
+        with self.assertRaises(ValueError):
+            User.objects.create_user(
+                username="testUser",
+                email="",
+                password="TestPassword123"
+            )
+            
+        with self.assertRaises(ValueError):
+            User.objects.create_user(
+                username="",
+                email="testemail@example.com",
+                password="TestPassword123"
+            )
+    
+    def test_create_superuser(self):
+        """A superuser is created with the required administrative flags."""
+        admin_user = User.objects.create_superuser(
+            username="testAdmin",
+            email="testemail@example.com",
+            password="TestPassword123"
+        )
+        
+        self.assertTrue(admin_user.is_active)
+        self.assertTrue(admin_user.is_staff)
+        self.assertTrue(admin_user.is_superuser)
+        self.assertTrue(admin_user.is_verified)
+
+    def test_create_superuser_invalid_flags(self):
+        """Superuser creation rejects an account without staff privileges."""
+        with self.assertRaises(ValueError):
+            admin_user = User.objects.create_superuser(
+                username="testBadAdmin",
+                email="testemail@example.com",
+                password="TestPassword123",
+                is_staff = False
+            )
+    
+    def test_username_and_email_uniqueness(self):
+        """The database prevents duplicate email addresses."""
+        User.objects.create_user(
+            username="user1",
+            email="same@example.com",
+            password="TestPassword123"
+        )
+        
+        with self.assertRaises(IntegrityError):
+            User.objects.create_superuser(
+                username="user2",
+                email="same@example.com",
+                password="TestPassword123"
+            )
+            
+    def test_username_field_configuration(self):
+        """Email is the login identifier and username is a required field."""
+        self.assertEqual(User.USERNAME_FIELD, "email")
+        self.assertEqual(User.REQUIRED_FIELDS, ["username"])
+        
