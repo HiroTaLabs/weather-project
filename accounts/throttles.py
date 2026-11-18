@@ -3,8 +3,12 @@ from ipware import get_client_ip
 from django.conf import settings
 
 
-class BaseIPThrottle(throttling.AnonRateThrottle):
-    """Use the socket IP unless the request comes through configured proxies."""
+class BaseIPThrottle(throttling.SimpleRateThrottle):
+    """Apply an IP-based limit to anonymous and authenticated requests.
+
+    Unlike ``AnonRateThrottle``, this throttle does not skip authenticated
+    requests, so it can also provide an IP-wide limit alongside user limits.
+    """
 
     def get_ident(self, request):
         trusted_proxies = settings.IPWARE_TRUSTED_PROXY_IPS
@@ -80,6 +84,27 @@ class PasswordResetConfirmIPThrottle(BaseIPThrottle):
 
     rate = "10/hour"
     scope = "password_reset_confirm"
+
+
+class ActivationConfirmIPThrottle(BaseIPThrottle):
+    """Limit public email-activation confirmation attempts per client IP."""
+
+    rate = "10/hour"
+    scope = "activation_confirm"
+
+
+class PasswordChangeIPThrottle(BaseIPThrottle):
+    """Limit password-change attempts from a client IP."""
+
+    rate = "10/hour"
+    scope = "password_change_ip"
+
+
+class PasswordChangeUserThrottle(throttling.UserRateThrottle):
+    """Limit password-change attempts for each authenticated account."""
+
+    rate = "5/hour"
+    scope = "password_change_user"
 
 
 class ActivationEmailByIPThrottle(BaseIPThrottle):
