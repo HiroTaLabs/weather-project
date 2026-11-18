@@ -24,6 +24,8 @@ class UserModelTest(TestCase):
         self.assertFalse(user.is_superuser)
         self.assertFalse(user.is_verified)
         
+        self.assertEqual(str(user), "testUser")
+        
     def test_create_user_requires_email_and_username(self):
         with self.assertRaises(ValueError):
             User.objects.create_user(
@@ -73,6 +75,10 @@ class UserModelTest(TestCase):
                 email="same@example.com",
                 password="TestPassword123"
             )
+            
+    def test_username_field_configuration(self):
+        self.assertEqual(User.USERNAME_FIELD, "email")
+        self.assertEqual(User.REQUIRED_FIELDS, ["username"])
         
     
 # USER MODEL AND MANAGER
