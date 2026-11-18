@@ -40,6 +40,17 @@ class UserModelTest(TestCase):
                 password="TestPassword123"
             )
     
+    def test_create_superuser(self):
+        admin_user = User.objects.create_superuser(
+            username="testAdmin",
+            email="testemail@example.com",
+            password="TestPassword123"
+        )
+        
+        self.assertTrue(admin_user.is_active)
+        self.assertTrue(admin_user.is_staff)
+        self.assertTrue(admin_user.is_superuser)
+        self.assertTrue(admin_user.is_verified)
 
 # USER MODEL AND MANAGER
 # [ ] create_user requires an email and username.
