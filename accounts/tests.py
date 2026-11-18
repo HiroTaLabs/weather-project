@@ -25,6 +25,20 @@ class UserModelTest(TestCase):
         self.assertFalse(user.is_superuser)
         self.assertFalse(user.is_verified)
         
+    def test_create_user_requires_email_and_username(self):
+        with self.assertRaises(ValueError):
+            users.CustomUser.objects.create_user(
+                username="testUser",
+                email="",
+                password="TestPassword123"
+            )
+            
+        with self.assertRaises(ValueError):
+            users.CustomUser.objects.create_user(
+                username="",
+                email="testemail@example.com",
+                password="TestPassword123"
+            )
     
 
 # USER MODEL AND MANAGER
