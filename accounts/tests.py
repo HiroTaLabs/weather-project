@@ -1,6 +1,7 @@
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError
 
 User = get_user_model()
 
@@ -50,6 +51,30 @@ class UserModelTest(TestCase):
         self.assertTrue(admin_user.is_superuser)
         self.assertTrue(admin_user.is_verified)
 
+    def test_create_superuser_invalid_flags(self):
+        with self.assertRaises(ValueError):
+            admin_user = User.objects.create_superuser(
+                username="testBadAdmin",
+                email="testemail@example.com",
+                password="TestPassword123",
+                is_staff = False
+            )
+    
+    def test_username_and_email_uniqueness(self):
+        User.objects.create_user(
+            username="user1",
+            email="same@example.com",
+            password="TestPassword123"
+        )
+        
+        with self.assertRaises(IntegrityError):
+            User.objects.create_superuser(
+                username="user2",
+                email="same@example.com",
+                password="TestPassword123"
+            )
+        
+    
 # USER MODEL AND MANAGER
 # [ ] create_user requires an email and username.
 # [ ] create_user normalizes the email and stores the password as a hash.
