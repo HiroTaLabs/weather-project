@@ -1,3 +1,32 @@
+from django.test import TestCase
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+
+from .models import users
+
+User = get_user_model()
+
+class UserModelTest(TestCase):
+    def test_create_user(self):
+        user = users.CustomUser.objects.create_user(
+            username="testUser",
+            email="testemail@example.com",
+            password="TestPassword123"
+        )
+    
+        self.assertEqual(user.email, "testemail@example.com")
+        self.assertEqual(user.username, "testUser")
+        
+        self.assertNotEqual(user.password, "TestPassword123")
+        self.assertTrue(user.check_password("TestPassword123"))
+        
+        self.assertTrue(user.is_active)
+        self.assertFalse(user.is_staff)
+        self.assertFalse(user.is_superuser)
+        self.assertFalse(user.is_verified)
+        
+    
+
 # USER MODEL AND MANAGER
 # [ ] create_user requires an email and username.
 # [ ] create_user normalizes the email and stores the password as a hash.
