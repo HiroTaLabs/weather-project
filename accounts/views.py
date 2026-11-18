@@ -22,10 +22,13 @@ from .serializers import (
 
 from .tokens import PasswordResetToken, SendActivationToken
 from .throttles import (
+    ActivationConfirmIPThrottle,
     ActivationEmailByIPThrottle,
     ActivationEmailThrottle,
     LoginIdentifierThrottle,
     LoginIPThrottle,
+    PasswordChangeIPThrottle,
+    PasswordChangeUserThrottle,
     PasswordResetConfirmIPThrottle,
     PasswordResetIPThrottle,
     PasswordResetThrottle,
@@ -116,6 +119,7 @@ class ChangePasswordApiView(APIView):
 
     serializer_class = ChangePasswordSerializer
     permission_classes = [IsAuthenticated]
+    throttle_classes = [PasswordChangeIPThrottle, PasswordChangeUserThrottle]
 
     def post(self, request, *args, **kwargs):
         """Validate the current password and save a new password.
@@ -288,6 +292,7 @@ class ConfirmApiViewActivation(APIView):
     """Public endpoint that verifies an account from its email token."""
 
     permission_classes = [AllowAny]
+    throttle_classes = [ActivationConfirmIPThrottle]
 
     def get(self, request, token, *args, **kwargs):
         """Validate the token and mark its associated account as verified.
