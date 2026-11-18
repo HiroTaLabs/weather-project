@@ -105,7 +105,17 @@ class PROFILEMODEL(TestCase):
         with self.assertRaises(IntegrityError):
             Profile.objects.create(user=self.user)
             
-    
+    def test_profile_defaults(self):
+        profile = Profile.objects.get(user=self.user)
+        self.assertEqual(profile.preferred_units, Profile.TemperatureUnit.CELSIUS)
+        self.assertFalse(profile.email_weather_updates)
+        
+    def test_only_supported_temperature_units_accepted(self):
+        profile = Profile.objects.get(user=self.user)
+        profile.preferred_units = "I"
+        
+        with self.assertRaises(ValidationError):
+            profile.full_clean()
     
 # PROFILE MODEL
 # [ ] A user can have at most one profile.
