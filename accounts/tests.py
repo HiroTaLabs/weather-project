@@ -5,6 +5,8 @@ from django.db import IntegrityError
 
 from .models import Profile
 
+from locations.models import City
+
 User = get_user_model()
 
 class UserModelTest(TestCase):
@@ -116,7 +118,25 @@ class PROFILEMODEL(TestCase):
         
         with self.assertRaises(ValidationError):
             profile.full_clean()
-    
+            
+    def test_city_optional_and_deleting_city_clears_profile_city(self):
+        city=City.objects.create(
+            geoname_id=112931,
+            name="Tehran",
+            country="IR",
+            lat=35.69439,
+            lon=51.42151
+            )
+        profile = Profile.objects.get(user=self.user)
+        profile.city = city
+        
+        self.assertEqual(profile.city, city)
+        
+        city.delete()
+        profile.refresh_from_db()
+        self.assertIsNone(profile.city)
+        
+        
 # PROFILE MODEL
 # [ ] A user can have at most one profile.
 # [ ] Profile defaults to Celsius and weather email notifications disabled.
