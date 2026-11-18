@@ -3,6 +3,8 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 
+from .models import Profile
+
 User = get_user_model()
 
 class UserModelTest(TestCase):
@@ -89,6 +91,22 @@ class UserModelTest(TestCase):
         self.assertEqual(User.REQUIRED_FIELDS, ["username"])
         
 
+class PROFILEMODEL(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+                username="testUser",
+                email="testemail@example.com",
+                password="TestPassword123"
+            )
+        
+    def test_user_has_at_most_one_profile(self):
+        self.assertTrue(Profile.objects.filter(user=self.user).exists())
+        
+        with self.assertRaises(IntegrityError):
+            Profile.objects.create(user=self.user)
+            
+    
+    
 # PROFILE MODEL
 # [ ] A user can have at most one profile.
 # [ ] Profile defaults to Celsius and weather email notifications disabled.
