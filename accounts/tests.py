@@ -149,6 +149,14 @@ class PROFILEMODEL(TestCase):
         self.profile.refresh_from_db()
         self.assertGreaterEqual(self.profile.updated_at, initial_updated_at)
         
+    
+    def test_deleting_user_deletes_profile(self):
+        profile_id = self.profile.id
+        
+        self.user.delete()
+        
+        self.assertFalse(Profile.objects.filter(id=profile_id).exists())
+        
 # PROFILE MODEL
 # [ ] A user can have at most one profile.
 # [ ] Profile defaults to Celsius and weather email notifications disabled.
