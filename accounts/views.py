@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework_simplejwt import tokens
 from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .serializers import (
     ChangePasswordSerializer,
@@ -20,9 +21,24 @@ from .serializers import (
 )
 
 from .tokens import PasswordResetToken, SendActivationToken
-from .throttles import ActivationEmailThrottle, PasswordResetIPThrottle, PasswordResetThrottle
+from .throttles import (
+    ActivationEmailByIPThrottle,
+    ActivationEmailThrottle,
+    LoginIdentifierThrottle,
+    LoginIPThrottle,
+    PasswordResetConfirmIPThrottle,
+    PasswordResetIPThrottle,
+    PasswordResetThrottle,
+    SignUpThrottle,
+)
 
 User = get_user_model()
+
+
+class LoginApiView(TokenObtainPairView):
+    """Obtain a JWT pair with per-IP and per-identifier rate limits."""
+
+    throttle_classes = [LoginIPThrottle, LoginIdentifierThrottle]
 
 
 class SignUpApiView(APIView):
@@ -34,6 +50,7 @@ class SignUpApiView(APIView):
 
     permission_classes = [AllowAny]
     serializer_class = SignUpSerializer
+    throttle_classes = [SignUpThrottle]
 
     def post(self, request, *args, **kwargs):
         """Create a user from the submitted registration data.
@@ -187,6 +204,7 @@ class ResetPasswordConfirmApiView(APIView):
 
     permission_classes = [AllowAny]
     serializer_class = ResetPasswordConfirmSerializer
+    throttle_classes = [PasswordResetConfirmIPThrottle]
     
     def post(self, request, *args, **kwargs):
         """Validate the submitted password and apply the reset token.
@@ -222,7 +240,7 @@ class SendActivationApiView(APIView):
     """
 
     permission_classes = [IsAuthenticated]
-    throttle_classes = [ActivationEmailThrottle]
+    throttle_classes = [ActivationEmailThrottle, ActivationEmailByIPThrottle]
     serializer_class = SendActivationSerializer
     
     def post(self, request, *args, **kwargs):
