@@ -29,7 +29,8 @@ class PasswordResetToken(tokens.Token):
         token["pwd_hash"] = password_hash_snippet
 
         return token
-    
+
+
 class SendActivationToken(tokens.Token):
     """Represent a short-lived token used to verify an email address."""
 
