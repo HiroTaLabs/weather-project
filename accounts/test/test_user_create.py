@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.core.cache import cache
@@ -171,3 +171,27 @@ class SignUpTest(TestCase):
                 self.url, self._valid_payload(**overrides), format="json"
             )
             self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    @override_settings(
+        AUTH_PASSWORD_VALIDATORS=[
+            {
+                "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+                "OPTIONS": {"min_length": 8},
+            },
+            {
+                "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
+            },
+        ]
+    )
+    def test_password_policy_failures_return_validation_errors(self):
+        weak_cases = [
+            {"password": "12345678", "password1": "12345678"},
+            {"password": "Ab1!", "password1": "Ab1!"},
+        ]
+
+        for overrides in weak_cases:
+            response = self.client.post(
+                self.url, self._valid_payload(**overrides), format="json"
+            )
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertIn("password", response.data)
