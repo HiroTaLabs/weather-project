@@ -27,6 +27,14 @@ class BaseIPThrottle(throttling.SimpleRateThrottle):
         # immediate peer instead of falling back to an untrusted header.
         return client_ip or request.META.get("REMOTE_ADDR") or super().get_ident(request)
 
+    def get_cache_key(self, request, view):
+        """Build a scoped cache key from this request's client IP."""
+        ident = self.get_ident(request)
+        if ident is None:
+            return None
+
+        return self.cache_format % {"scope": self.scope, "ident": ident}
+
 class SignUpThrottle(BaseIPThrottle):
     """Limit account creation attempts per client IP."""
 
@@ -77,7 +85,6 @@ class PasswordResetThrottle(BaseIPThrottle):
             return self.cache_format % {"scope": self.scope, "ident": ident}
 
         return super().get_cache_key(request, view)
-
 
 class PasswordResetConfirmIPThrottle(BaseIPThrottle):
     """Limit password-reset confirmation attempts per client IP."""
