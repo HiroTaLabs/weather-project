@@ -44,3 +44,13 @@ class LoginAndJWTTest(TestCase):
         response = self._obtain_tokens()
         
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("refresh", response.data)
+        self.assertIn("access", response.data)
+        
+        verify_resp = self.client.post(
+            self.verify_url,
+            {"token": response.data["access"]},
+            format="json",
+        )
+        
+        self.assertEqual(verify_resp.status_code, status.HTTP_200_OK)
