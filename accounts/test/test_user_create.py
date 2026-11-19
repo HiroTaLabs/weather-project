@@ -87,15 +87,27 @@ class UserModelTest(TestCase):
 
 
 class SignUpTest(TestCase):
+    """Test the public account registration endpoint and its safeguards."""
+
     def setUp(self):
+        """Create an API client, resolve the signup URL, and clear the cache."""
         self.client = APIClient()
         self.url = reverse("sign-up")
         cache.clear()
 
     def tearDown(self):
+        """Clear throttle cache entries created during the test."""
         cache.clear()
 
     def _valid_payload(self, **overrides):
+        """Return valid signup data with optional field overrides.
+
+        Args:
+            **overrides: Signup fields to replace for a specific test case.
+
+        Returns:
+            A dictionary containing the registration request payload.
+        """
         data = {
             "username": "newuser",
             "email": "testemail@example.com",
@@ -107,6 +119,7 @@ class SignUpTest(TestCase):
         return data
 
     def test_valid_signup_creates_active_unverified_user_and_returns_201(self):
+        """Valid registration creates an active, unverified user with HTTP 201."""
         response = self.client.post(self.url, self._valid_payload(), format="json")
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -118,6 +131,7 @@ class SignUpTest(TestCase):
         self.assertFalse(user.is_verified)
 
     def test_response_contains_tokens_and_never_exposes_password(self):
+        """Signup returns JWTs while keeping submitted passwords private."""
         payload = self._valid_payload(
             username="newuser",
             email="testemail@example.com",
@@ -137,6 +151,7 @@ class SignUpTest(TestCase):
         self.assertNotIn("StrongPassword123!", str(response.data))
 
     def test_missing_invalid_or_duplicate_email_and_username_rejected(self):
+        """Invalid addresses and duplicate email or username are rejected."""
         User.objects.create_user(
             username="existinguser",
             email="existing@example.com",
@@ -159,6 +174,7 @@ class SignUpTest(TestCase):
         self.assertEqual(User.objects.count(), 1)
 
     def test_missing_credentials_or_mismatched_passwords_rejected(self):
+        """Missing required values and mismatched passwords return HTTP 400."""
         invalid_cases = [
             {"username": ""},
             {"password": ""},
@@ -184,6 +200,7 @@ class SignUpTest(TestCase):
         ]
     )
     def test_password_policy_failures_return_validation_errors(self):
+        """Passwords rejected by Django validators produce field errors."""
         weak_cases = [
             {"password": "12345678", "password1": "12345678"},
             {"password": "Ab1!", "password1": "Ab1!"},
@@ -197,6 +214,7 @@ class SignUpTest(TestCase):
             self.assertIn("password", response.data)
             
     def test_signup_throttle_allows_limit_and_rejects_excess_with_429(self):
+        """Signup requests are allowed up to the configured per-IP limit."""
         for i in range(5):
             payload = self._valid_payload(
                 username=f"throttleuser{i}",

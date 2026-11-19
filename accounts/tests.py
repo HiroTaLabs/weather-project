@@ -1,11 +1,3 @@
-# SIGN-UP: POST /api/accounts/sign-up/
-# [ ] Valid payload creates an active, unverified user and returns HTTP 201.
-# [ ] Response includes access and refresh tokens and never returns passwords.
-# [ ] Missing/invalid email, duplicate email, or duplicate username is rejected.
-# [ ] Missing username/password or mismatched password confirmation is rejected.
-# [ ] Password-policy failures are returned as validation errors.
-# [ ] Sign-up throttle allows requests below the limit and rejects excess with 429.
-
 # LOGIN AND JWT: POST /api/accounts/token/, token/refresh/, token/verify/
 # [ ] Valid email/password returns a usable access/refresh token pair.
 # [ ] Wrong password, unknown email, and inactive user cannot log in.
