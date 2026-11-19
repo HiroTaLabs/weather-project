@@ -141,4 +141,24 @@ class SignUpTest(TestCase):
         self.assertNotIn("password", response.data)
         self.assertNotIn("password1", response.data)
         self.assertNotIn("StrongPassword123!", str(response.data))
-        print(str(response.data))
+
+
+    def test_missing_invalid_or_duplicate_email_and_username_rejected(self):
+        User.objects.create_user(
+            username="existinguser",
+            email="existing@example.com",
+            password="StrongPassword123!",
+        )
+        
+        invalid_cases = [
+            {"email": ""}, 
+            {"email": "not-an-email"},
+            {"email": "existing@example.com", "username": "anotheruser"},
+            {"username": "existinguser", "email": "another@example.com"},
+        ]
+        
+        for overrides in invalid_cases:
+            response = self.client.post(self.url, self._valid_payload(**overrides), format="json")
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        
+        self.assertEqual(User.objects.count(), 1)
