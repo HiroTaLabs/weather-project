@@ -1,5 +1,3 @@
-from datetime import timedelta
-
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase, override_settings
@@ -11,6 +9,15 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 User = get_user_model()
 
+
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "accounts-login-throttle-tests",
+        }
+    }
+)
 class LoginAndJWTTest(TestCase):
     def setUp(self):
         self.client = APIClient()
@@ -46,6 +53,9 @@ class LoginAndJWTTest(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn("refresh", response.data)
         self.assertIn("access", response.data)
+
+        refresh_token = RefreshToken(response.data["refresh"])
+        self.assertEqual(str(refresh_token["user_id"]), str(self.user.pk))
         
         verify_resp = self.client.post(
             self.verify_url,
@@ -54,6 +64,13 @@ class LoginAndJWTTest(TestCase):
         )
         
         self.assertEqual(verify_resp.status_code, status.HTTP_200_OK)
+
+        refresh_verify_resp = self.client.post(
+            self.verify_url,
+            {"token": response.data["refresh"]},
+            format="json",
+        )
+        self.assertEqual(refresh_verify_resp.status_code, status.HTTP_200_OK)
         
     def test_wrong_password_unknown_email_and_inactive_user_rejected(self):
         User.objects.create_user(
@@ -100,7 +117,7 @@ class LoginAndJWTTest(TestCase):
                 format="json",
                 REMOTE_ADDR="10.0.0.5",
             )
-            self.assertNotEqual(resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+            self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
 
         ident_limited_resp = self.client.post(
             self.login_url,
@@ -122,6 +139,12 @@ class LoginAndJWTTest(TestCase):
 
         self.assertEqual(refresh_resp.status_code, status.HTTP_200_OK)
         self.assertIn("access", refresh_resp.data)
+        verify_resp = self.client.post(
+            self.verify_url,
+            {"token": refresh_resp.data["access"]},
+            format="json",
+        )
+        self.assertEqual(verify_resp.status_code, status.HTTP_200_OK)
         
     def test_expired_refresh_token_cannot_be_refreshed(self):
         refresh_token = RefreshToken.for_user(self.user)
@@ -154,6 +177,14 @@ class LoginAndJWTTest(TestCase):
         self.assertEqual(blacklisted_resp.status_code, status.HTTP_401_UNAUTHORIZED)
         
     def test_verify_endpoint_accepts_valid_and_rejects_invalid_or_expired_tokens(self):
+        valid_access = str(RefreshToken.for_user(self.user).access_token)
+        valid_resp = self.client.post(
+            self.verify_url,
+            {"token": valid_access},
+            format="json",
+        )
+        self.assertEqual(valid_resp.status_code, status.HTTP_200_OK)
+
         refresh_token = RefreshToken.for_user(self.user).access_token
         refresh_token["exp"] = int(timezone.now().timestamp()) -1
         expired_access = str(refresh_token)
@@ -172,11 +203,16 @@ class LoginAndJWTTest(TestCase):
         )
         self.assertEqual(invalid_resp.status_code, status.HTTP_401_UNAUTHORIZED)
 
-        with self.settings(SIMPLE_JWT={"ACCESS_TOKEN_LIFETIME": timedelta(minutes=5)}):
-            valid_access = str(RefreshToken.for_user(self.user).access_token)
-            valid_resp = self.client.post(
-                self.verify_url,
-                {"token": valid_access},
-                format="json",
-            )
-            self.assertEqual(valid_resp.status_code, status.HTTP_200_OK)
+    def test_verify_endpoint_rejects_token_with_tampered_signature(self):
+        valid_access = str(RefreshToken.for_user(self.user).access_token)
+        header, payload, signature = valid_access.split(".")
+        replacement = "A" if signature[0] != "A" else "B"
+        tampered_token = ".".join((header, payload, replacement + signature[1:]))
+
+        response = self.client.post(
+            self.verify_url,
+            {"token": tampered_token},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
