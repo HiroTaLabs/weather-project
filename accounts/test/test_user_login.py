@@ -54,3 +54,58 @@ class LoginAndJWTTest(TestCase):
         )
         
         self.assertEqual(verify_resp.status_code, status.HTTP_200_OK)
+        
+    def test_wrong_password_unknown_email_and_inactive_user_rejected(self):
+        User.objects.create_user(
+            username="inactiveuser",
+            email="inactive@example.com",
+            password=self.password,
+            is_active=False,
+        )
+        
+        cases=[
+            {"email": self.user.email, "password": "WrongPassword123!"},
+            {"email": "unknown@example.com", "password": self.password},
+            {"email": "inactive@example.com", "password": self.password},
+        ]
+        
+        for payload in cases:
+            response = self.client.post(self.login_url, payload, format="json")
+            self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+            self.assertNotIn("refresh", response.data)
+            self.assertNotIn("access", response.data)
+        
+    def test_login_ip_and_ip_identifier_throttles_reject_excess_with_429(self):
+        for i in range(10):
+            resp = self.client.post(
+                self.login_url,
+                {"email": f"user{i}@example.com", "password": "WrongPassword123!"},
+                format="json",
+            )
+
+            self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        ip_limited_resp = self.client.post(
+            self.login_url,
+            {"email": "extra@example.com", "password": "WrongPassword123!"},
+            format="json",
+        )
+        self.assertEqual(ip_limited_resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        
+        cache.clear()
+        for i in range(5):
+            resp = self.client.post(
+                self.login_url,
+                {"email": self.user.email, "password": "WrongPassword123!"},
+                format="json",
+                REMOTE_ADDR="10.0.0.5",
+            )
+            self.assertNotEqual(resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+        ident_limited_resp = self.client.post(
+            self.login_url,
+            {"email": self.user.email, "password": "WrongPassword123!"},
+            format="json",
+            REMOTE_ADDR="10.0.0.5",
+        )
+        self.assertEqual(ident_limited_resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
