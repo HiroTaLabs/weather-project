@@ -1,6 +1,11 @@
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
+from django.core.cache import cache
+from django.urls import reverse
+
+from rest_framework import status
+from rest_framework.test import APIClient
 
 User = get_user_model()
 
@@ -86,4 +91,35 @@ class UserModelTest(TestCase):
         """Email is the login identifier and username is a required field."""
         self.assertEqual(User.USERNAME_FIELD, "email")
         self.assertEqual(User.REQUIRED_FIELDS, ["username"])
+
+class SignUpTest(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.url = reverse("sign-up")
+        cache.clear()
+        
+    def tearDown(self):
+        cache.clear()
+        
+    def _valid_payload(self, **overrides):
+        data = {
+            "username":"newuser",
+            "email":"testemail@example.com",
+            "password":"StrongPassword123!",
+            "password1":"StrongPassword123!",
+        }
+        
+        data.update(overrides)
+        return data
+        
+    def test_valid_signup_creates_active_unverified_user_and_returns_201(self):
+        response = self.client.post(self.url, self._valid_payload(), format="json")
+        
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        
+        user = User.objects.get(email="testemail@example.com")
+        
+        self.assertEqual(user.username, "newuser")
+        self.assertTrue(user.is_active)
+        self.assertFalse(user.is_verified)
         
