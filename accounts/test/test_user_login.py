@@ -146,10 +146,37 @@ class LoginAndJWTTest(TestCase):
         token_obj = RefreshToken.for_user(self.user)
         refresh_str = str(token_obj)
         token_obj.blacklist()
-
         blacklisted_resp = self.client.post(
             self.refresh_url,
             {"refresh": refresh_str},
             format="json",
         )
         self.assertEqual(blacklisted_resp.status_code, status.HTTP_401_UNAUTHORIZED)
+        
+    def test_verify_endpoint_accepts_valid_and_rejects_invalid_or_expired_tokens(self):
+        refresh_token = RefreshToken.for_user(self.user).access_token
+        refresh_token["exp"] = int(timezone.now().timestamp()) -1
+        expired_access = str(refresh_token)
+        
+        expired_resp = self.client.post(
+            self.verify_url,
+            {"token": expired_access},
+            format="json",
+        )
+        self.assertEqual(expired_resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        invalid_resp = self.client.post(
+            self.verify_url,
+            {"token": "invalid-token"},
+            format="json",
+        )
+        self.assertEqual(invalid_resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        with self.settings(SIMPLE_JWT={"ACCESS_TOKEN_LIFETIME": timedelta(minutes=5)}):
+            valid_access = str(RefreshToken.for_user(self.user).access_token)
+            valid_resp = self.client.post(
+                self.verify_url,
+                {"token": valid_access},
+                format="json",
+            )
+            self.assertEqual(valid_resp.status_code, status.HTTP_200_OK)
