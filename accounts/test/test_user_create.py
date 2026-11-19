@@ -157,3 +157,17 @@ class SignUpTest(TestCase):
             self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
         self.assertEqual(User.objects.count(), 1)
+
+    def test_missing_credentials_or_mismatched_passwords_rejected(self):
+        invalid_cases = [
+            {"username": ""},
+            {"password": ""},
+            {"password1": ""},
+            {"password": "StrongPassword123!", "password1": "DifferentPassword123!"},
+        ]
+
+        for overrides in invalid_cases:
+            response = self.client.post(
+                self.url, self._valid_payload(**overrides), format="json"
+            )
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
