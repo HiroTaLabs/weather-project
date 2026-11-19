@@ -106,7 +106,7 @@ class SignUpTest(TestCase):
             "username":"newuser",
             "email":"testemail@example.com",
             "password":"StrongPassword123!",
-            "password1":"StrongPassword123!",
+            "password1":"StrongPassword123!"
         }
         
         data.update(overrides)
@@ -122,4 +122,23 @@ class SignUpTest(TestCase):
         self.assertEqual(user.username, "newuser")
         self.assertTrue(user.is_active)
         self.assertFalse(user.is_verified)
+    
+    def test_response_contains_tokens_and_never_exposes_password(self):
+        payload = self._valid_payload(
+            username="newuser",
+            email="testemail@example.com",
+            password="StrongPassword123!",
+            password1="StrongPassword123!"
+        )
+        response = self.client.post(self.url, payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         
+        self.assertIn("message", response.data)
+        self.assertIn("our dear user", response.data)
+        self.assertIn("tokens", response.data)
+        self.assertIn("refresh", response.data["tokens"])
+        self.assertIn("access", response.data["tokens"])
+        self.assertNotIn("password", response.data)
+        self.assertNotIn("password1", response.data)
+        self.assertNotIn("StrongPassword123!", str(response.data))
+        print(str(response.data))
