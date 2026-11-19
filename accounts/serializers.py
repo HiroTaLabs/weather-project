@@ -11,8 +11,8 @@ from rest_framework_simplejwt.exceptions import TokenError
 
 from .models import CustomUser
 
-
 User = get_user_model()
+
 
 class SignUpSerializer(serializers.ModelSerializer):
     """Validate registration data and create a custom user account.
@@ -193,15 +193,15 @@ class ResetPasswordConfirmSerializer(serializers.Serializer):
     """
 
     new_password = serializers.RegexField(
-            regex=r"^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&_\-])[A-Za-z\d@$!%*?&_\-,]{6,}$",
-            error_messages={
-                "invalid": "Password must be at least 6 characters long with at least one uppercase letter, one number, and one symbol."
-            },
-            write_only=True,
-            required=True,
-        )
+        regex=r"^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&_\-])[A-Za-z\d@$!%*?&_\-,]{6,}$",
+        error_messages={
+            "invalid": "Password must be at least 6 characters long with at least one uppercase letter, one number, and one symbol."
+        },
+        write_only=True,
+        required=True,
+    )
     confirm_password = serializers.CharField(write_only=True, required=True)
-    
+
     def validate(self, attrs):
         """Validate password confirmation, strength, and reset-token claims.
 
@@ -224,34 +224,40 @@ class ResetPasswordConfirmSerializer(serializers.Serializer):
             )
 
         new_password = attrs.get("new_password")
-        
+
         try:
             validate_password(new_password)
         except exceptions.ValidationError as e:
             raise serializers.ValidationError({"new_password": list(e.messages)})
-        
+
         token = self.context.get("token")
-        
+
         try:
             validate_token = UntypedToken(token)
-            
+
             if validate_token.get("token_type") != "password_reset":
                 raise serializers.ValidationError({"token": "Invalid token type."})
-            
+
             user_id = validate_token["user_id"]
             user = User.objects.get(id=user_id)
-            
-            current_hash_snippet = hashlib.sha256(user.password.encode('utf-8')).hexdigest()[:8]
+
+            current_hash_snippet = hashlib.sha256(
+                user.password.encode("utf-8")
+            ).hexdigest()[:8]
             if validate_token["pwd_hash"] != current_hash_snippet:
-                raise serializers.ValidationError({"token": "This reset link has already been used or is expired."})
-            
+                raise serializers.ValidationError(
+                    {"token": "This reset link has already been used or is expired."}
+                )
+
             attrs["user"] = user
-            
+
         except (TokenError, KeyError, User.DoesNotExist):
-            raise serializers.ValidationError({"token": "Token is invalid or expired, sorry dearest."})
+            raise serializers.ValidationError(
+                {"token": "Token is invalid or expired, sorry dearest."}
+            )
 
         return attrs
-    
+
     def save(self, **kwargs):
         """Hash and save the new password for the token's account.
 
@@ -268,10 +274,10 @@ class ResetPasswordConfirmSerializer(serializers.Serializer):
         user.set_password(self.validated_data["new_password"])
         user.save()
         return user
-    
+
+
 class SendActivationSerializer(serializers.Serializer):
     """Ensure the authenticated account still needs email verification."""
-
 
     def validate(self, attrs):
         """Reject activation-email requests for already verified accounts.
@@ -286,10 +292,10 @@ class SendActivationSerializer(serializers.Serializer):
             The validated input data.
         """
         user = self.context.get("request").user
-        
+
         if user.is_verified:
             raise serializers.ValidationError(
                 {"details": "This user is already verified, honey."}
             )
-            
+
         return attrs

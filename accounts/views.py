@@ -154,7 +154,7 @@ class ResetPasswordApiView(generics.GenericAPIView):
     to avoid disclosing registered email addresses. In the current test setup,
     the reset token is sent by email using Django's configured mail backend.
     """
-    
+
     serializer_class = ResetPasswordserializer
     permission_classes = [AllowAny]
     throttle_classes = [PasswordResetIPThrottle, PasswordResetThrottle]
@@ -199,6 +199,7 @@ class ResetPasswordApiView(generics.GenericAPIView):
             status=status.HTTP_200_OK,
         )
 
+
 class ResetPasswordConfirmApiView(APIView):
     """Confirm a password reset using the token delivered by email.
 
@@ -209,7 +210,7 @@ class ResetPasswordConfirmApiView(APIView):
     permission_classes = [AllowAny]
     serializer_class = ResetPasswordConfirmSerializer
     throttle_classes = [PasswordResetConfirmIPThrottle]
-    
+
     def post(self, request, *args, **kwargs):
         """Validate the submitted password and apply the reset token.
 
@@ -223,19 +224,17 @@ class ResetPasswordConfirmApiView(APIView):
             password data are returned as DRF validation errors.
         """
         token = kwargs.get("token")
-        
-        serializer = self.serializer_class(
-            data=request.data,
-            context={"token": token}
-            )
+
+        serializer = self.serializer_class(data=request.data, context={"token": token})
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        
+
         return Response(
             {"message": "Password has been reset successfully. You can now log in."},
             status=status.HTTP_200_OK,
         )
-        
+
+
 class SendActivationApiView(APIView):
     """Send or resend an email-verification message to the current user.
 
@@ -246,7 +245,7 @@ class SendActivationApiView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [ActivationEmailThrottle, ActivationEmailByIPThrottle]
     serializer_class = SendActivationSerializer
-    
+
     def post(self, request, *args, **kwargs):
         """Create and email a short-lived activation link.
 
@@ -260,12 +259,11 @@ class SendActivationApiView(APIView):
             are rejected by the serializer and excessive requests are throttled.
         """
         serializer = self.serializer_class(
-            data=request.data, 
-            context={"request": request}
+            data=request.data, context={"request": request}
         )
         serializer.is_valid(raise_exception=True)
         user = request.user
-    
+
         activation_token = SendActivationToken.for_user(user=user)
         activation_path = reverse(
             "activation-confirm", kwargs={"token": str(activation_token)}
@@ -287,6 +285,7 @@ class SendActivationApiView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
 
 class ConfirmApiViewActivation(APIView):
     """Public endpoint that verifies an account from its email token."""
@@ -325,7 +324,7 @@ class ConfirmApiViewActivation(APIView):
 
         user_obj.is_verified = True
         user_obj.save(update_fields=["is_verified"])
-        
+
         return Response(
             {"details": "Your account has been verified successfully."},
             status=status.HTTP_200_OK,
