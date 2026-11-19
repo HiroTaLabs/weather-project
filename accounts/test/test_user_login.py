@@ -109,3 +109,47 @@ class LoginAndJWTTest(TestCase):
             REMOTE_ADDR="10.0.0.5",
         )
         self.assertEqual(ident_limited_resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        
+    def test_refresh_endpoint_issues_new_access_token_for_valid_refresh_token(self):
+        login_resp = self._obtain_tokens()
+        refresh_token = login_resp.data["refresh"]
+
+        refresh_resp = self.client.post(
+            self.refresh_url,
+            {"refresh": refresh_token},
+            format="json",
+        )
+
+        self.assertEqual(refresh_resp.status_code, status.HTTP_200_OK)
+        self.assertIn("access", refresh_resp.data)
+        
+    def test_expired_refresh_token_cannot_be_refreshed(self):
+        refresh_token = RefreshToken.for_user(self.user)
+        refresh_token["exp"] = int(timezone.now().timestamp()) - 1
+        expired_refresh = str(refresh_token)
+
+        response = self.client.post(
+            self.refresh_url,
+            {"refresh": expired_refresh},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        
+    def test_invalid_and_blacklisted_refresh_tokens_cannot_be_refreshed(self):
+        invalid_resp = self.client.post(
+            self.refresh_url,
+            {"refresh": "not.a.valid.token"},
+            format="json",
+        )
+        self.assertEqual(invalid_resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        token_obj = RefreshToken.for_user(self.user)
+        refresh_str = str(token_obj)
+        token_obj.blacklist()
+
+        blacklisted_resp = self.client.post(
+            self.refresh_url,
+            {"refresh": refresh_str},
+            format="json",
+        )
+        self.assertEqual(blacklisted_resp.status_code, status.HTTP_401_UNAUTHORIZED)
