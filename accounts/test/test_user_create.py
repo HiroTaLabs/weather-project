@@ -195,3 +195,19 @@ class SignUpTest(TestCase):
             )
             self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
             self.assertIn("password", response.data)
+            
+    def test_signup_throttle_allows_limit_and_rejects_excess_with_429(self):
+        for i in range(5):
+            payload = self._valid_payload(
+                username=f"throttleuser{i}",
+                email=f"throttle{i}@example.com",
+            )
+            response = self.client.post(self.url, payload, format="json")
+            self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        sixth_payload = self._valid_payload(
+            username="throttleuser5",
+            email="throttle5@example.com",
+        )
+        sixth_response = self.client.post(self.url, sixth_payload, format="json")
+        self.assertEqual(sixth_response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
