@@ -57,5 +57,40 @@ class RequestPasswordResetTest(TestCase):
         
         self.assertEqual(existing_resp.status_code, status.HTTP_200_OK)
         self.assertEqual(unknown_resp.status_code, status.HTTP_200_OK)
-        
+
         self.assertEqual(existing_resp.data, unknown_resp.data)
+        
+    def test_reset_email_sent_only_for_existing_account_with_token_url(self):
+        self.client.post(
+            self.url,
+            {"email": "unknown@example.com"},
+            format="json",
+            REMOTE_ADDR="198.51.100.10",
+        )
+        self.assertEqual(len(mail.outbox), 0)
+        
+        response = self.client.post(
+            self.url,
+            {"email": self.user.email},
+            format="json",
+            REMOTE_ADDR="198.51.100.11",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 1)
+        
+        sent_email = mail.outbox[0]
+        self.assertEqual(sent_email.to, [self.user.email])
+        
+        _match = re.search(r"https?://\S+", sent_email.body)
+        self.assertIsNotNone(_match)
+        
+        confirm_url = _match.group(0)
+        parsed_path = urlparse(confirm_url).path
+        url_template = reverse(
+            "reset-password-confirm", kwargs={"token": "placeholder"}
+        )
+        expected_prefix = url_template.split("placeholder", maxsplit=1)[0]
+        
+        self.assertTrue(parsed_path.startswith(expected_prefix))
+        token = parsed_path[len(expected_prefix) :].rstrip("/")
+        self.assertTrue(len(token) > 0)
