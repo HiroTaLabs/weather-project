@@ -19,7 +19,10 @@ User = get_user_model()
     }
 )
 class LoginAndJWTTest(TestCase):
+    """Test email/password login, JWT endpoints, and login throttling."""
+
     def setUp(self):
+        """Create the API client, endpoint URLs, and an active test user."""
         self.client = APIClient()
         self.login_url = reverse("token_obtain_pair")
         self.refresh_url = reverse("token_refresh")
@@ -35,9 +38,19 @@ class LoginAndJWTTest(TestCase):
         cache.clear()
         
     def tearDown(self):
+        """Clear throttle cache entries created during the test."""
         cache.clear()
         
     def _obtain_tokens(self, email=None, password=None):
+        """Submit login credentials and return the API response.
+
+        Args:
+            email: Optional email address; defaults to the test user's email.
+            password: Optional raw password; defaults to the test user's password.
+
+        Returns:
+            The response from the JWT token obtain endpoint.
+        """
         return self.client.post(
             self.login_url,
             {
@@ -48,6 +61,7 @@ class LoginAndJWTTest(TestCase):
         )
         
     def test_valid_credentials_return_usable_token_pair(self):
+        """Valid credentials return access and refresh tokens accepted by verify."""
         response = self._obtain_tokens()
         
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -73,6 +87,7 @@ class LoginAndJWTTest(TestCase):
         self.assertEqual(refresh_verify_resp.status_code, status.HTTP_200_OK)
         
     def test_wrong_password_unknown_email_and_inactive_user_rejected(self):
+        """Incorrect credentials and inactive accounts cannot obtain tokens."""
         User.objects.create_user(
             username="inactiveuser",
             email="inactive@example.com",
@@ -93,6 +108,7 @@ class LoginAndJWTTest(TestCase):
             self.assertNotIn("access", response.data)
         
     def test_login_ip_and_ip_identifier_throttles_reject_excess_with_429(self):
+        """Login limits apply per IP and per IP/account identifier."""
         for i in range(10):
             resp = self.client.post(
                 self.login_url,
@@ -128,6 +144,7 @@ class LoginAndJWTTest(TestCase):
         self.assertEqual(ident_limited_resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
         
     def test_refresh_endpoint_issues_new_access_token_for_valid_refresh_token(self):
+        """A valid refresh token produces an access token that verifies."""
         login_resp = self._obtain_tokens()
         refresh_token = login_resp.data["refresh"]
 
@@ -147,6 +164,7 @@ class LoginAndJWTTest(TestCase):
         self.assertEqual(verify_resp.status_code, status.HTTP_200_OK)
         
     def test_expired_refresh_token_cannot_be_refreshed(self):
+        """An expired refresh token is rejected by the refresh endpoint."""
         refresh_token = RefreshToken.for_user(self.user)
         refresh_token["exp"] = int(timezone.now().timestamp()) - 1
         expired_refresh = str(refresh_token)
@@ -159,6 +177,7 @@ class LoginAndJWTTest(TestCase):
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
         
     def test_invalid_and_blacklisted_refresh_tokens_cannot_be_refreshed(self):
+        """Malformed and blacklisted refresh tokens are rejected."""
         invalid_resp = self.client.post(
             self.refresh_url,
             {"refresh": "not.a.valid.token"},
@@ -177,6 +196,7 @@ class LoginAndJWTTest(TestCase):
         self.assertEqual(blacklisted_resp.status_code, status.HTTP_401_UNAUTHORIZED)
         
     def test_verify_endpoint_accepts_valid_and_rejects_invalid_or_expired_tokens(self):
+        """The verify endpoint accepts valid access tokens and rejects invalid ones."""
         valid_access = str(RefreshToken.for_user(self.user).access_token)
         valid_resp = self.client.post(
             self.verify_url,
@@ -204,6 +224,7 @@ class LoginAndJWTTest(TestCase):
         self.assertEqual(invalid_resp.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_verify_endpoint_rejects_token_with_tampered_signature(self):
+        """A JWT with a modified signature is rejected without server error."""
         valid_access = str(RefreshToken.for_user(self.user).access_token)
         header, payload, signature = valid_access.split(".")
         replacement = "A" if signature[0] != "A" else "B"
