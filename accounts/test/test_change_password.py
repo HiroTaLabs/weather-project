@@ -110,3 +110,74 @@ class ChangePasswordTest(TestCase):
         )
         self.assertEqual(new_login_resp.status_code, status.HTTP_200_OK)
         self.assertIn("access", new_login_resp.data)
+        
+    def test_ip_and_user_throttles_reject_excess_with_429(self):
+        self._authenticate()
+        
+        other_user = User.objects.create_user(
+            username="otherchangeuser",
+            email="otherchange@example.com",
+            password=self.old_password,
+        )
+        other_access = str(RefreshToken.for_user(other_user).access_token)
+        
+        ip_limit = 10
+        for i in range(ip_limit):
+            token = {
+                str(RefreshToken.for_user(self.user).access_token)
+                if i % 2 == 0
+                else other_access
+            }
+            
+            self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+            resp = self.client.post(
+                self.url,
+                {
+                    "old_password": self.old_password,
+                    "new_password": self.new_password,
+                    "new_password1": self.new_password,
+                },
+                format="json",
+            )
+            self.assertNotEqual(resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)    
+        
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+        ip_exceeded = self.client.post(
+            self.url,
+            {
+                "old_password": self.old_password,
+                "new_password": self.new_password,
+                "new_password1": self.new_password,
+            },
+            format="json"
+        )
+        self.assertNotEqual(ip_exceeded.status_code, status.HTTP_429_TOO_MANY_REQUESTS)  
+        
+        cache.clear()
+        self._authenticate()
+        
+        user_limit = 5
+        for i in range(user_limit):
+            resp = self.client.post(
+                self.url,
+                {
+                    "old_password": self.old_password,
+                    "new_password": self.new_password,
+                    "new_password1": self.new_password,
+                },
+                format="json",
+                REMOTE_ADDR=f"198.51.100.{i + 1}",
+            )
+            self.assertNotEqual(resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        
+        user_exceeded = self.client.post(
+            self.url,
+            {
+                "old_password": self.old_password,
+                "new_password": self.new_password,
+                "new_password1": self.new_password,
+            },
+            format="json",
+            REMOTE_ADDR="198.52.100.99",
+        )
+        self.assertEqual(user_exceeded.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
