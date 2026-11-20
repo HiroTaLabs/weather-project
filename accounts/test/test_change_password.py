@@ -48,3 +48,37 @@ class ChangePasswordTest(TestCase):
     def test_requires_authentication(self):
         response = self.client.post(self.url, self._valid_payload(), format="json")
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+    
+    def test_valid_change_password_succeeds(self):
+        self._authenticate()
+        response = self.client.post(self.url, self._valid_payload(), format="json")
+        
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.new_password))
+        self.assertFalse(self.user.check_password(self.old_password))
+        
+    def test_invalid_inputs_are_rejected(self):
+        self._authenticate()
+        
+        invalid_cases = [
+            {"old_password": "WrongOldPassword123!"},
+            {"new_password": "NewPassword456@", "new_password1":"NewPassword456!"},
+            {"old_password": ""},
+            {"new_password": "", "new_password1":""},
+            {"new_password": "weak", "new_password1":"weak"},
+            {"new_password": "alllowercase!", "new_password1":"alllowercase!"},
+        ]
+        
+        for overrides in invalid_cases:
+            cache.clear()
+            response = self.client.post(
+                self.url, 
+                self._valid_payload(**overrides), 
+                format="json"
+            )
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+            
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.old_password))
+        

@@ -1,9 +1,3 @@
-# LOGOUT: POST /api/accounts/logout/
-# [ ] Authenticated request with a valid refresh token blacklists it.
-# [ ] Blacklisted refresh token cannot be used to refresh access credentials.
-# [ ] Missing/invalid refresh token is rejected.
-# [ ] Anonymous request is rejected.
-
 # CHANGE PASSWORD: POST /api/accounts/change-password/
 # [ ] Requires authentication.
 # [ ] Valid current password and matching, policy-compliant new passwords succeed.
