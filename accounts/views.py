@@ -101,7 +101,10 @@ class LogoutApiView(APIView):
             A 205 response when logout succeeds, or a 400 response if
             blacklisting fails. Authentication failures are handled by DRF.
         """
-        serializer = self.serializer_class(data=request.data)
+        serializer = self.serializer_class(
+            data=request.data,
+            context={"request": request},
+        )
         serializer.is_valid(raise_exception=True)
         try:
             serializer.save()
