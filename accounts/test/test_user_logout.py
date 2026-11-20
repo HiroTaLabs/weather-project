@@ -68,3 +68,26 @@ class LogOutTest(TestCase):
         for payload in invalid_payloads:
             response = self.client.post(self.logout_url, payload, format="json")
             self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_user_cannot_blacklist_another_users_refresh_token(self):
+        other_user = User.objects.create_user(
+            username="otheruser",
+            email="other@example.com",
+            password=self.password,
+        )
+        self._auth_client_with_tokens()
+        other_refresh = str(RefreshToken.for_user(other_user))
+
+        logout_response = self.client.post(
+            self.logout_url,
+            {"refresh": other_refresh},
+            format="json",
+        )
+        self.assertEqual(logout_response.status_code, status.HTTP_400_BAD_REQUEST)
+
+        refresh_response = self.client.post(
+            self.refresh_url,
+            {"refresh": other_refresh},
+            format="json",
+        )
+        self.assertEqual(refresh_response.status_code, status.HTTP_200_OK)
