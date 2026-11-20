@@ -79,15 +79,31 @@ class LogoutSerializer(serializers.Serializer):
     refresh = serializers.CharField(required=True)
 
     def validate(self, attrs):
-        """Store the submitted refresh token for the save operation.
+        """Validate that the refresh token belongs to the authenticated user.
 
         Args:
             attrs: Input data containing the refresh token.
 
+        Raises:
+            serializers.ValidationError: If the token is invalid or belongs to
+                a different account.
+
         Returns:
             The validated input data.
         """
-        self.token = attrs.get("refresh")
+        try:
+            self.token = RefreshToken(attrs["refresh"])
+        except TokenError:
+            raise serializers.ValidationError(
+                {"refresh": "Invalid or expired refresh token."}
+            )
+
+        request = self.context.get("request")
+        if request is None or str(self.token.get("user_id")) != str(request.user.pk):
+            raise serializers.ValidationError(
+                {"refresh": "Invalid or expired refresh token."}
+            )
+
         return attrs
 
     def save(self, **kwargs):
@@ -98,10 +114,11 @@ class LogoutSerializer(serializers.Serializer):
                 cannot be blacklisted.
         """
         try:
-            refresh_token = RefreshToken(self.token)
-            refresh_token.blacklist()
-        except Exception as e:
-            raise serializers.ValidationError({"error": "Invalid or expired token."})
+            self.token.blacklist()
+        except TokenError:
+            raise serializers.ValidationError(
+                {"refresh": "Invalid or expired refresh token."}
+            )
 
 
 class ChangePasswordSerializer(serializers.Serializer):
