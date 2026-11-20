@@ -1,5 +1,7 @@
 import re
 from urllib.parse import urlparse
+from unittest.mock import patch
+from accounts.throttles import PasswordResetIPThrottle
 
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -94,3 +96,73 @@ class RequestPasswordResetTest(TestCase):
         self.assertTrue(parsed_path.startswith(expected_prefix))
         token = parsed_path[len(expected_prefix) :].rstrip("/")
         self.assertTrue(len(token) > 0)
+        
+    def test_invalid_or_missing_email_rejected_without_sending_email(self):
+        invalid_payloads = [
+            {},
+            {"email": ""},
+            {"email": "not-an-email"},
+        ]
+
+        for idx, payload in enumerate(invalid_payloads):
+            response = self.client.post(
+                self.url,
+                payload,
+                format="json",
+                REMOTE_ADDR=f"198.51.100.{20 + idx}",
+            )
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_ip_and_ip_email_throttles_enforced_independently(self):
+        limit = 5
+
+        for i in range(limit):
+            resp = self.client.post(
+                self.url,
+                {"email": f"ip-target-{i}@example.com"},
+                format="json",
+                REMOTE_ADDR="198.51.100.50",
+            )
+            self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+        ip_blocked = self.client.post(
+            self.url,
+            {"email": "ip-another@example.com"},
+            format="json",
+            REMOTE_ADDR="198.51.100.50",
+        )
+        self.assertEqual(ip_blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+
+        cache.clear()
+        fixed_ip = "203.0.113.50"
+
+        with patch.object(PasswordResetIPThrottle, "rate", "100/hour"):
+            for _ in range(limit):
+                resp = self.client.post(
+                    self.url,
+                    {"email": self.user.email},
+                    format="json",
+                    REMOTE_ADDR=fixed_ip,
+                )
+                self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+            different_email_ok = self.client.post(
+                self.url,
+                {"email": "other-fresh@example.com"},
+                format="json",
+                REMOTE_ADDR=fixed_ip,
+            )
+            self.assertEqual(different_email_ok.status_code, status.HTTP_200_OK)
+
+            ip_email_blocked = self.client.post(
+                self.url,
+                {"email": self.user.email},
+                format="json",
+                REMOTE_ADDR=fixed_ip,
+            )
+            self.assertEqual(
+                ip_email_blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS
+            )
