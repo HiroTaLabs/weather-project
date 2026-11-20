@@ -1,11 +1,3 @@
-# LOGIN AND JWT: POST /api/accounts/token/, token/refresh/, token/verify/
-# [ ] Valid email/password returns a usable access/refresh token pair.
-# [ ] Wrong password, unknown email, and inactive user cannot log in.
-# [ ] Login IP and IP+identifier throttles reject requests after their limits.
-# [ ] Refresh endpoint issues a valid access token for a valid refresh token.
-# [ ] Invalid, expired, or blacklisted refresh token cannot be refreshed.
-# [ ] Verify endpoint accepts a valid token and rejects invalid/expired tokens.
-
 # LOGOUT: POST /api/accounts/logout/
 # [ ] Authenticated request with a valid refresh token blacklists it.
 # [ ] Blacklisted refresh token cannot be used to refresh access credentials.
