@@ -1,18 +1,3 @@
-# CHANGE PASSWORD: POST /api/accounts/change-password/
-# [ ] Requires authentication.
-# [ ] Valid current password and matching, policy-compliant new passwords succeed.
-# [ ] Incorrect current password, mismatch, missing fields, and weak password fail.
-# [ ] New password works for subsequent login; old password no longer works.
-# [ ] IP and per-user throttles return 429 after their limits.
-
-# REQUEST PASSWORD RESET: POST /api/accounts/reset-password/
-# [ ] Valid email format returns the same generic response for existing and
-#     unknown accounts (avoid account enumeration).
-# [ ] Reset email is sent only to an existing account; capture it with Django's
-#     in-memory email backend and inspect the generated confirmation URL/token.
-# [ ] Invalid/missing email is rejected without sending email.
-# [ ] IP-wide and IP+email throttles are independently enforced.
-
 # CONFIRM PASSWORD RESET: POST /api/accounts/reset-password/confirm/<token>/
 # [ ] Valid token, matching passwords, and policy-compliant password succeed.
 # [ ] New password works for login and token's password fingerprint prevents reuse.
