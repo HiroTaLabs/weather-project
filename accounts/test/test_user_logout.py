@@ -37,3 +37,34 @@ class LogOutTest(TestCase):
         )
         
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        
+    def test_authenticated_logout_blacklists_refresh_token_and_blocks_refresh(self):
+        refresh_token, _ = self._auth_client_with_tokens()
+        
+        logout_response = self.client.post(
+            self.logout_url,
+            {"refresh": refresh_token},
+            format="json",
+        )
+        self.assertEqual(logout_response.status_code, status.HTTP_205_RESET_CONTENT)
+        
+        
+        refresh_response = self.client.post(
+            self.refresh_url,
+            {"refresh": refresh_token},
+            format="json",
+        )
+        self.assertEqual(refresh_response.status_code, status.HTTP_401_UNAUTHORIZED)
+        
+    def test_missing_or_invalid_refresh_token_is_rejected(self):
+        self._auth_client_with_tokens()
+
+        invalid_payloads = [
+            {},
+            {"refresh": ""},
+            {"refresh": "invalid.refresh.token"},
+        ]
+
+        for payload in invalid_payloads:
+            response = self.client.post(self.logout_url, payload, format="json")
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
