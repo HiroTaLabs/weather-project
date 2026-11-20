@@ -82,3 +82,31 @@ class ChangePasswordTest(TestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(self.old_password))
         
+    def test_new_password_works_for_login_and_old_password_fails(self):
+        self._authenticate()
+        change_resp = self.client.post(self.url, self._valid_payload(), format="json")
+        self.assertEqual(change_resp.status_code, status.HTTP_200_OK)
+        
+        self.client.credentials()
+        
+        old_login_resp = self.client.post(
+            self.login_url, 
+            {
+                "email": self.user.email,
+                "password":self.old_password
+            }, 
+            format="json"
+        )
+        self.assertEqual(old_login_resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        
+        new_login_resp = self.client.post(
+            self.login_url, 
+            {
+                "email": self.user.email,
+                "password":self.new_password
+            }, 
+            format="json"
+        )
+        self.assertEqual(new_login_resp.status_code, status.HTTP_200_OK)
+        self.assertIn("access", new_login_resp.data)
