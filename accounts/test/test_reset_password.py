@@ -310,6 +310,52 @@ class ConfirmPasswordResetTest(TestCase):
             self._valid_payload(),
             format="json"
         )
-        
         self.assertEqual(deleted_resp.status_code, status.HTTP_400_BAD_REQUEST)
+    
+    def test_mismatched_missing_or_policy_invalid_passwords_rejected(self):
+        token = str(PasswordResetToken.for_user(self.user))
+
+        invalid_payloads = [
+            {"confirm_password": "DifferentPassword789$"},
+            {},
+            {"new_password": ""},
+            {"confirm_password": ""},
+            {"new_password": "weak", "confirm_password": "weak"},
+            {"new_password": "nouppercase1!", "confirm_password": "nouppercase1!"},
+        ]
+        
+        for payload in invalid_payloads:
+            resp = self.client.post(
+                self._confirm_url(token),
+                payload,
+                format="json"
+            )
+            self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.initial_password))
+    
+    def test_ip_throttle_rejects_excessive_attempts(self):
+        token = str(PasswordResetToken.for_user(self.user))
+        url = self._confirm_url(token)
+        payload = self._valid_payload(confirm_password="MismatchPassword1")
+        
+        limit = 10
+        for _ in range(limit):
+            resp = self.client.post(
+                url,
+                payload,
+                format="json",
+                REMOTE_ADDR="198.51.100.77",
+            )
+            self.assertNotEqual(resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        
+        
+        blocked_resp = self.client.post(
+            url,
+            payload,
+            format="json",
+            REMOTE_ADDR="198.51.100.77",
+        )
+        self.assertEqual(blocked_resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
         
