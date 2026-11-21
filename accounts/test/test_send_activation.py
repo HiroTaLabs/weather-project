@@ -119,4 +119,57 @@ class SendActivationTest(TestCase):
 
         self.assertEqual(len(mail.outbox), 0)
 
+    def test_email_is_sent_only_to_the_current_user(self):
+        """The email goes to the authenticated user, whatever the body says.
+
+        A different account's email is submitted in the request body to prove
+        it is ignored. The token inside the email must belong to the current
+        user too.
+        """
+        other_user = self._create_user("otheruser")
+        self._authenticate(self.user)
+
+        for index, route in enumerate(SEND_ROUTES):
+            with self.subTest(route=route):
+                mail.outbox.clear()
+
+                response = self._post(
+                    route,
+                    ip=f"198.51.100.{index + 1}",
+                    data={"email": other_user.email},
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+                self.assertIn("details", response.data)
+                self.assertEqual(len(mail.outbox), 1)
+                self.assertEqual(mail.outbox[0].to, [self.user.email])
+
+                _, token = self._confirm_path_and_token(mail.outbox[0])
+                self.assertEqual(
+                    str(SendActivationToken(token)["user_id"]), str(self.user.pk)
+                )
+
+    def test_email_contains_usable_confirmation_url(self):
+        """The link in the email verifies the user when opened.
+
+        The confirmation endpoint is public, so a fresh anonymous client is
+        used to open it, the way a user clicking the link would.
+        """
+        self._authenticate(self.user)
+        response = self._post("activation")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(len(mail.outbox), 1)
+
+        path, _ = self._confirm_path_and_token(mail.outbox[0])
+
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.is_verified)
+
+        confirm_response = APIClient().get(path)
+        self.assertEqual(confirm_response.status_code, status.HTTP_200_OK)
+
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.is_verified)
+        self.assertTrue(self.user.is_active)
+
     
