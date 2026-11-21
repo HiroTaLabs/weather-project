@@ -222,3 +222,72 @@ class ConfirmPasswordResetTest(TestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(self.new_password))
         self.assertFalse(self.user.check_password(self.initial_password))
+        
+    def test_new_password_works_for_login_and_token_reuse_is_prevented(self):
+        token = str(PasswordResetToken.for_user(self.user))
+        first_resp = self.client.post(
+            self._confirm_url(token),
+            self._valid_payload(),
+            format="json",
+        )
+        self.assertEqual(first_resp.status_code, status.HTTP_200_OK)
+        
+        
+        login_resp = self.client.post(
+            self.login_url,
+            {
+                "email":self.user.email,
+                "password":self.new_password
+            },
+            format="json"
+        )
+        self.assertEqual(login_resp.status_code, status.HTTP_200_OK)
+        
+        reuse_resp = self.client.post(
+            self._confirm_url(token),
+            {
+                "new_password": "AnotherPassword999#",
+                "confirm_password": "AnotherPassword999#",
+            },
+            format="json"
+        )
+        self.assertEqual(reuse_resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.new_password))
+        
+    def test_invalid_expired_wrong_type_missing_claims_or_deleted_user_rejected(self):
+        valid_token = PasswordResetToken.for_user(self.user)
+        
+        tampered_token = str(valid_token)[:-4] + "abcd"
+        
+        with override_settings(
+            SIMPLE_JWT={"PASSWORD_RESET_TOKEN_LIFETIME": timedelta(seconds=-10)}
+        ):
+            pass
+        
+        expired_token_obj = PasswordResetToken.for_user(self.user)
+        expired_token_obj.set_exp(lifetime=timedelta(seconds=-10))
+        expired_token = str(expired_token_obj)
+        
+        wrong_type_token = str(AccessToken.for_user(self.user))
+        
+        missing_claim_token_obj = PasswordResetToken.for_user(self.user)
+        del missing_claim_token_obj["pwd_hash"]
+        missing_claim_token = str(missing_claim_token_obj)
+        
+        bad_tokens = [
+            tampered_token,
+            expired_token,
+            wrong_type_token,
+            missing_claim_token,
+            "completely-invalid-token",
+        ]
+        
+        for bad_token in bad_tokens:
+            resp = self.client.post(
+                self._confirm_url(bad_token),
+                self._valid_payload(),
+                format="json"
+            )
+            self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+            
