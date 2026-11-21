@@ -290,4 +290,26 @@ class ConfirmPasswordResetTest(TestCase):
                 format="json"
             )
             self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
-            
+        
+
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.initial_password))
+    
+    def Deleted_or_non_existent_user(self):
+        temp_user = User.objects.create_user(
+            username="deletedresetuser",
+            email="deletedreset@example.com",
+            password=self.initial_password,
+        )
+        
+        deleted_user_token = str(PasswordResetToken.for_user(temp_user))
+        temp_user.delete()
+        
+        deleted_resp = self.client.post(
+            self._confirm_url(deleted_user_token),
+            self._valid_payload(),
+            format="json"
+        )
+        
+        self.assertEqual(deleted_resp.status_code, status.HTTP_400_BAD_REQUEST)
+        
