@@ -1,3 +1,7 @@
+from datetime import timedelta
+from unittest.mock import patch
+
+from django.utils import timezone
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -41,8 +45,11 @@ class PROFILEMODEL(TestCase):
             geoname_id=112931, name="Tehran", country="IR", lat=35.69439, lon=51.42151
         )
 
-        self.profile.city = city
+        self.assertIsNone(self.profile.city)
 
+        self.profile.city = city
+        self.profile.save()
+        self.profile.refresh_from_db()
         self.assertEqual(self.profile.city, city)
 
         city.delete()
@@ -59,8 +66,11 @@ class PROFILEMODEL(TestCase):
         self.profile.email_weather_updates = True
         self.profile.save()
 
+        later = timezone.now() + timedelta(hours=1)
+        with patch("django.utils.timezone.now", return_value=later):
+            self.profile.save()
         self.profile.refresh_from_db()
-        self.assertGreaterEqual(self.profile.updated_at, initial_updated_at)
+        self.assertGreater(self.profile.updated_at, initial_updated_at)
 
     def test_deleting_user_deletes_profile(self):
         profile_id = self.profile.id
