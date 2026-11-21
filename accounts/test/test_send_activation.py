@@ -104,4 +104,19 @@ class SendActivationTest(TestCase):
         self.assertTrue(len(token) > 0)
         return path, token
 
+    def test_both_routes_require_authentication(self):
+        """Anonymous and invalid-token requests get 401 and send no email."""
+        for route in SEND_ROUTES:
+            with self.subTest(route=route, credentials="none"):
+                response = self._post(route)
+                self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+            with self.subTest(route=route, credentials="invalid_token"):
+                self.client.credentials(HTTP_AUTHORIZATION="Bearer not-a-real-token")
+                response = self._post(route)
+                self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+                self.client.credentials()
+
+        self.assertEqual(len(mail.outbox), 0)
+
     
