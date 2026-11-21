@@ -172,4 +172,33 @@ class SendActivationTest(TestCase):
         self.assertTrue(self.user.is_verified)
         self.assertTrue(self.user.is_active)
 
+    def test_already_verified_user_rejected_and_no_email_sent(self):
+        """Verified users get 400 with a ``details`` error and no email."""
+        verified_user = self._create_user("verifieduser", is_verified=True)
+        self._authenticate(verified_user)
+
+        for index, route in enumerate(SEND_ROUTES):
+            with self.subTest(route=route):
+                response = self._post(route, ip=f"198.51.100.{index + 1}")
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("details", response.data)
+
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_user_throttle_enforced_across_different_ips(self):
+        """One account is limited to 3 emails per hour, even from new IPs.
+
+        Every request uses a different IP, so only the per-user throttle can
+        be the one that blocks the fourth request.
+        """
+        self._authenticate(self.user)
+
+        for index in range(3):
+            response = self._post("activation", ip=f"198.51.100.{index + 1}")
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        blocked = self._post("activation", ip="203.0.113.200")
+        self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertEqual(len(mail.outbox), 3)
+
     
