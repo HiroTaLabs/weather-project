@@ -1,4 +1,6 @@
 import re
+from datetime import timedelta
+
 from urllib.parse import urlparse
 from unittest.mock import patch
 from accounts.throttles import PasswordResetIPThrottle
@@ -11,8 +13,12 @@ from django.urls import reverse
 
 from rest_framework import status
 from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
+
+from accounts.tokens import PasswordResetToken
 
 User = get_user_model()
+
 
 
 @override_settings(
@@ -166,3 +172,53 @@ class RequestPasswordResetTest(TestCase):
             self.assertEqual(
                 ip_email_blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS
             )
+            
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "accounts-reset-password-confirm-throttle-tests",
+        }
+    }
+)
+class ConfirmPasswordResetTest(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.login_url = reverse("token_obtain_pair")
+        self.initial_password = "OldPassword123!"
+        self.new_password = "NewPassword789$"
+        
+        self.user = User.objects.create_user(
+            username="resetuser",
+            email="reset@example.com",
+            password="OldPassword123!",
+        )
+        cache.clear()
+        
+    def tearDown(self):
+        cache.clear()
+        
+    def _confirm_url(self, token):
+        return reverse("reset-password-confirm", kwargs={"token": token})
+    
+    def _valid_payload(self, **overrides):
+        data = {
+            "new_password": self.new_password,
+            "confirm_password": self.new_password,
+        }
+        data.update(overrides)
+        return data
+    
+    def test_valid_token_and_matching_strong_passwords_succeed(self):
+        token = str(PasswordResetToken.for_user(self.user))
+        response = self.client.post(
+            self._confirm_url(token),
+            self._valid_payload(),
+            format="json",
+        )
+        
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.new_password))
+        self.assertFalse(self.user.check_password(self.initial_password))
