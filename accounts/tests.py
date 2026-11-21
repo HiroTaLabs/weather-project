@@ -1,11 +1,3 @@
-# CONFIRM PASSWORD RESET: POST /api/accounts/reset-password/confirm/<token>/
-# [ ] Valid token, matching passwords, and policy-compliant password succeed.
-# [ ] New password works for login and token's password fingerprint prevents reuse.
-# [ ] Invalid signature, expired token, wrong token type, missing claims, and
-#     deleted/nonexistent user are rejected without changing any password.
-# [ ] Mismatched, missing, or policy-invalid passwords are rejected.
-# [ ] IP throttle rejects excessive attempts.
-
 # SEND/RESEND ACTIVATION: POST /api/accounts/send-activation/ and
 # POST /api/accounts/resend-activation/
 # [ ] Both routes require authentication and send only to the current user's email.
