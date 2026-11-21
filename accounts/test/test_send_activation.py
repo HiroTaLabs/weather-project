@@ -201,4 +201,41 @@ class SendActivationTest(TestCase):
         self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
         self.assertEqual(len(mail.outbox), 3)
 
-    
+    def test_ip_throttle_enforced_across_different_users(self):
+        """One IP is limited to 3 emails per hour, even for different users.
+
+        Each request is authenticated as a different user, so only the per-IP
+        throttle can block the fourth. This also proves the IP throttle does
+        not skip authenticated requests. A different IP is not affected.
+        """
+        shared_ip = "198.51.100.50"
+
+        for index in range(3):
+            user = self._create_user(f"ipuser{index}")
+            self._authenticate(user)
+            response = self._post("activation", ip=shared_ip)
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        fourth_user = self._create_user("ipuser3")
+        self._authenticate(fourth_user)
+
+        blocked = self._post("activation", ip=shared_ip)
+        self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertEqual(len(mail.outbox), 3)
+
+        other_ip_response = self._post("activation", ip="203.0.113.50")
+        self.assertEqual(other_ip_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 4)
+
+    def test_send_and_resend_routes_share_the_same_user_limit(self):
+        """Mixing the two routes still counts toward one per-user limit."""
+        self._authenticate(self.user)
+        routes = ["activation", "resend-activation", "activation"]
+
+        for index, route in enumerate(routes):
+            response = self._post(route, ip=f"198.51.100.{index + 1}")
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        blocked = self._post("resend-activation", ip="203.0.113.201")
+        self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertEqual(len(mail.outbox), 3)
