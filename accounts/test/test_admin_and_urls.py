@@ -135,4 +135,53 @@ class AdminPagesTest(TestCase):
         results = response.json()["results"]
         self.assertEqual([item["id"] for item in results], [str(self.city.pk)])
 
-    
+    def test_non_staff_users_cannot_access_the_admin(self):
+        """Anonymous, regular, and inactive-staff users are sent to the login page."""
+        inactive_staff = User.objects.create_user(
+            email="inactivestaff@example.com",
+            username="inactivestaff",
+            password=self.password,
+            is_staff=True,
+            is_active=False,
+        )
+
+        urls = {"index": reverse("admin:index")}
+        for model in self.targets:
+            urls[f"{model.__name__}_changelist"] = admin_url(model, "changelist")
+
+        visitors = {
+            "anonymous": None,
+            "regular_user": self.regular_user,
+            "inactive_staff": inactive_staff,
+        }
+
+        for visitor_name, visitor in visitors.items():
+            self.client.logout()
+            if visitor is not None:
+                self.client.force_login(visitor)
+
+            for url_name, url in urls.items():
+                with self.subTest(visitor=visitor_name, page=url_name):
+                    response = self.client.get(url)
+                    self.assertEqual(response.status_code, status.HTTP_302_FOUND)
+                    self.assertTrue(response.url.startswith(reverse("admin:login")))
+
+    def test_staff_without_model_permissions_gets_403(self):
+        """A staff user may open the admin index but not models they cannot view."""
+        plain_staff = User.objects.create_user(
+            email="plainstaff@example.com",
+            username="plainstaff",
+            password=self.password,
+            is_staff=True,
+        )
+        self.client.force_login(plain_staff)
+
+        index_response = self.client.get(reverse("admin:index"))
+        self.assertEqual(index_response.status_code, status.HTTP_200_OK)
+
+        for model in self.targets:
+            with self.subTest(model=model.__name__):
+                response = self.client.get(admin_url(model, "changelist"))
+                self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+
