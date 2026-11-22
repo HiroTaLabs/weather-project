@@ -96,3 +96,41 @@ class NoTrustedProxiesTest(SimpleTestCase):
                 self.assertEqual(forged_key, plain_key)
 
 
+class TrustedProxiesTest(SimpleTestCase):
+    """With trusted proxies, only a valid chain may change the resolved IP."""
+
+    def test_valid_proxy_chain_resolves_client_ip(self):
+        """A well-formed chain through the trusted proxies returns the client."""
+        cases = {
+            "single_proxy": (
+                [PROXY_1],
+                PROXY_1,
+                f"{CLIENT}, {PROXY_1}",
+                CLIENT,
+            ),
+            "two_proxies": (
+                [PROXY_1, PROXY_2],
+                PROXY_2,
+                f"{CLIENT}, {PROXY_1}, {PROXY_2}",
+                CLIENT,
+            ),
+            "ipv6_client": (
+                [PROXY_1],
+                PROXY_1,
+                f"2001:db8::1, {PROXY_1}",
+                "2001:db8::1",
+            ),
+            "no_space_after_comma": (
+                [PROXY_1],
+                PROXY_1,
+                f"{CLIENT},{PROXY_1}",
+                CLIENT,
+            ),
+        }
+
+        for name, (proxies, remote, forwarded_for, expected) in cases.items():
+            with self.subTest(case=name):
+                self.assertEqual(
+                    resolve_ident(proxies, remote, forwarded_for), expected
+                )
+
