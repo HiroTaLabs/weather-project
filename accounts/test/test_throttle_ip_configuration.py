@@ -1,0 +1,61 @@
+from unittest.mock import patch
+
+from django.conf import settings
+from django.core.cache import cache, caches
+from django.core.cache.backends.locmem import LocMemCache
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
+
+from rest_framework import status
+from rest_framework.request import Request
+from rest_framework.test import APIRequestFactory
+
+from accounts.throttles import ActivationConfirmIPThrottle, BaseIPThrottle
+
+PEER = "198.51.100.1"  # a direct client that is not a trusted proxy
+CLIENT = "203.0.113.7"  # the real client behind a proxy
+PROXY_1 = "10.0.0.1"
+PROXY_2 = "10.0.0.2"
+
+
+class ProbeThrottle(BaseIPThrottle):
+    """Minimal concrete throttle used only to inspect IP resolution."""
+
+    rate = "1/hour"
+    scope = "ip_probe"
+
+
+def build_request(remote_addr, forwarded_for=None, **headers):
+    """Build a DRF request with the given socket address and headers.
+
+    Args:
+        remote_addr: Value for ``REMOTE_ADDR`` (the immediate peer).
+        forwarded_for: Optional ``X-Forwarded-For`` header value.
+        **headers: Extra WSGI environ entries, such as ``HTTP_X_REAL_IP``.
+
+    Returns:
+        A DRF ``Request`` wrapping the built Django request.
+    """
+    environ = {"REMOTE_ADDR": remote_addr, **headers}
+    if forwarded_for is not None:
+        environ["HTTP_X_FORWARDED_FOR"] = forwarded_for
+    return Request(APIRequestFactory().get("/", **environ))
+
+
+def resolve_ident(proxies, remote_addr, forwarded_for=None, **headers):
+    """Return the IP the throttle would use, for the given proxy setting.
+
+    Args:
+        proxies: Value of ``IPWARE_TRUSTED_PROXY_IPS`` for this call.
+        remote_addr: Value for ``REMOTE_ADDR``.
+        forwarded_for: Optional ``X-Forwarded-For`` header value.
+        **headers: Extra WSGI environ entries.
+
+    Returns:
+        The identifier returned by ``BaseIPThrottle.get_ident``.
+    """
+    request = build_request(remote_addr, forwarded_for, **headers)
+    with override_settings(IPWARE_TRUSTED_PROXY_IPS=proxies):
+        return ProbeThrottle().get_ident(request)
+
+
