@@ -85,4 +85,54 @@ class AdminPagesTest(TestCase):
                     response = self.client.get(url)
                     self.assertEqual(response.status_code, status.HTTP_200_OK)
 
+    def test_changelist_search_returns_matching_rows(self):
+        """Search fields are valid lookups and return the expected result count.
+
+        ``ProfileAdmin`` searches through relations (``user__email`` and
+        ``city__name``). Those lookups are only evaluated when a search is
+        run, so a typo in them would not show up in a plain page-load test.
+        """
+        self.client.force_login(self.superuser)
+
+        cases = {
+            "user_by_username": (User, "regularuser", 1),
+            "user_no_match": (User, "no-such-user", 0),
+            "profile_by_user_email": (Profile, "regular@example.com", 1),
+            "profile_by_city_name": (Profile, "Tehran", 1),
+            "profile_no_match": (Profile, "no-such-city", 0),
+        }
+
+        for name, (model, term, expected_count) in cases.items():
+            with self.subTest(case=name):
+                response = self.client.get(admin_url(model, "changelist"), {"q": term})
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertEqual(response.context["cl"].result_count, expected_count)
+
+        # City search fields are defined in the locations app; only check that
+        # a search does not crash.
+        response = self.client.get(admin_url(City, "changelist"), {"q": "Tehran"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_profile_city_autocomplete_finds_cities(self):
+        """The city autocomplete used by ``ProfileAdmin`` returns matching cities.
+
+        ``autocomplete_fields`` on ``ProfileAdmin`` only works when the City
+        admin defines ``search_fields``, so this connects the two apps.
+        """
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(
+            reverse("admin:autocomplete"),
+            {
+                "term": "Tehran",
+                "app_label": "accounts",
+                "model_name": "profile",
+                "field_name": "city",
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        results = response.json()["results"]
+        self.assertEqual([item["id"] for item in results], [str(self.city.pk)])
+
     
