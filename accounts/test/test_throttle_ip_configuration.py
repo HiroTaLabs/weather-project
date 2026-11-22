@@ -192,3 +192,40 @@ class TrustedProxiesTest(SimpleTestCase):
                 self.assertEqual(ident, PEER)
 
 
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "accounts-throttle-ip-config-tests",
+        }
+    },
+    IPWARE_TRUSTED_PROXY_IPS=[],
+)
+class ThrottleIpIntegrationTest(TestCase):
+    """Test IP resolution through a real throttled endpoint and test isolation.
+
+    The public activation-confirm endpoint is used because it needs no
+    authentication and is limited only by ``ActivationConfirmIPThrottle``.
+    An invalid token is sent, so every allowed request returns 400.
+    """
+
+    def setUp(self):
+        """Resolve the URL and the limit, and start with an empty cache."""
+        self.url = reverse("activation-confirm", kwargs={"token": "invalid-token"})
+        self.limit = ActivationConfirmIPThrottle().num_requests
+        cache.clear()
+
+    def tearDown(self):
+        """Clear throttle state after each test."""
+        cache.clear()
+
+    def _get(self, remote_addr, **headers):
+        """GET the endpoint from the given peer IP with extra headers."""
+        return self.client.get(self.url, REMOTE_ADDR=remote_addr, **headers)
+
+    def _exhaust(self, remote_addr, **headers):
+        """Send ``limit`` allowed requests and check each one is not throttled."""
+        for _ in range(self.limit):
+            response = self._get(remote_addr, **headers)
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
