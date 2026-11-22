@@ -301,3 +301,20 @@ class ThrottleIpIntegrationTest(TestCase):
             allowed_again = self._get(PEER)
             self.assertEqual(allowed_again.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_cache_backend_is_isolated_in_memory(self):
+        """Throttle state lives in a private in-memory cache, not a shared one."""
+        self.assertIsInstance(caches["default"], LocMemCache)
+        self.assertEqual(
+            settings.CACHES["default"]["LOCATION"], "accounts-throttle-ip-config-tests"
+        )
+
+    def test_clearing_the_cache_resets_throttle_state(self):
+        """Tests reset throttling by clearing the cache, never by waiting."""
+        self._exhaust(PEER)
+        blocked = self._get(PEER)
+        self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+        cache.clear()
+
+        after_clear = self._get(PEER)
+        self.assertEqual(after_clear.status_code, status.HTTP_400_BAD_REQUEST)
