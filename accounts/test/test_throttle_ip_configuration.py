@@ -229,3 +229,28 @@ class ThrottleIpIntegrationTest(TestCase):
             response = self._get(remote_addr, **headers)
             self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_rotating_forged_headers_cannot_bypass_the_throttle(self):
+        """With no trusted proxies, changing ``X-Forwarded-For`` does not help."""
+        for index in range(self.limit):
+            response = self._get(PEER, HTTP_X_FORWARDED_FOR=f"203.0.113.{index}")
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+        blocked = self._get(PEER, HTTP_X_FORWARDED_FOR="203.0.113.250")
+        self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    def test_untrusted_peer_cannot_bypass_throttle_with_a_forged_proxy_chain(self):
+        """Proxies are configured, but the peer is not one of them.
+
+        The peer rotates fake client IPs and appends a trusted proxy address
+        each time. All requests must still count against the peer's own IP.
+        """
+        with self.settings(IPWARE_TRUSTED_PROXY_IPS=[PROXY_1]):
+            for index in range(self.limit):
+                response = self._get(
+                    PEER, HTTP_X_FORWARDED_FOR=f"6.6.6.{index}, {PROXY_1}"
+                )
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+            blocked = self._get(PEER, HTTP_X_FORWARDED_FOR=f"6.6.6.250, {PROXY_1}")
+            self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
