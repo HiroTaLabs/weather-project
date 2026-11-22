@@ -64,4 +64,25 @@ class AdminPagesTest(TestCase):
             City: self.city,
         }
 
+    def test_models_are_registered_in_admin(self):
+        """CustomUser, Profile, and City are all registered with the admin."""
+        for model in self.targets:
+            with self.subTest(model=model.__name__):
+                self.assertTrue(admin.site.is_registered(model))
+
+    def test_staff_can_load_changelist_add_and_change_pages(self):
+        """A superuser gets HTTP 200 on the list, add, and change page of each model."""
+        self.client.force_login(self.superuser)
+
+        for model, obj in self.targets.items():
+            pages = {
+                "changelist": admin_url(model, "changelist"),
+                "add": admin_url(model, "add"),
+                "change": admin_url(model, "change", obj.pk),
+            }
+            for page_name, url in pages.items():
+                with self.subTest(model=model.__name__, page=page_name):
+                    response = self.client.get(url)
+                    self.assertEqual(response.status_code, status.HTTP_200_OK)
+
     
