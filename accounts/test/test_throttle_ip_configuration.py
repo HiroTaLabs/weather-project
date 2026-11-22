@@ -254,3 +254,50 @@ class ThrottleIpIntegrationTest(TestCase):
             blocked = self._get(PEER, HTTP_X_FORWARDED_FOR=f"6.6.6.250, {PROXY_1}")
             self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
 
+    def test_clients_behind_a_trusted_proxy_are_throttled_separately(self):
+        """Each real client behind the proxy gets its own limit, not the proxy's."""
+        with self.settings(IPWARE_TRUSTED_PROXY_IPS=[PROXY_1]):
+            self._exhaust(PROXY_1, HTTP_X_FORWARDED_FOR=f"{CLIENT}, {PROXY_1}")
+
+            blocked = self._get(PROXY_1, HTTP_X_FORWARDED_FOR=f"{CLIENT}, {PROXY_1}")
+            self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+            other_client = self._get(
+                PROXY_1, HTTP_X_FORWARDED_FOR=f"203.0.113.8, {PROXY_1}"
+            )
+            self.assertEqual(other_client.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_throttle_window_expires_without_waiting(self):
+        """A fake clock replaces ``time.time``, so no test ever sleeps.
+
+        After the limit is reached the next request is blocked with a valid
+        ``Retry-After`` header. Moving the fake clock past the window makes
+        requests succeed again.
+        """
+
+        class FakeClock:
+            """Callable clock whose time only moves when the test says so."""
+
+            def __init__(self, now):
+                self.now = now
+
+            def __call__(self):
+                return self.now
+
+            def advance(self, seconds):
+                self.now += seconds
+
+        clock = FakeClock(now=1_000_000.0)
+
+        with patch.object(ActivationConfirmIPThrottle, "timer", clock):
+            self._exhaust(PEER)
+
+            blocked = self._get(PEER)
+            self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+            self.assertTrue(0 < int(blocked["Retry-After"]) <= 3600)
+
+            clock.advance(3601)
+
+            allowed_again = self._get(PEER)
+            self.assertEqual(allowed_again.status_code, status.HTTP_400_BAD_REQUEST)
+
