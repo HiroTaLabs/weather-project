@@ -71,3 +71,28 @@ class NoTrustedProxiesTest(SimpleTestCase):
         "true_client_ip": {"HTTP_TRUE_CLIENT_IP": CLIENT},
     }
 
+    def test_forged_forwarding_headers_are_ignored(self):
+        """The immediate peer is used for every "no proxies" setting value.
+
+        An empty list, an empty tuple, and ``None`` all mean "no trusted
+        proxy", so all three must ignore every forged header.
+        """
+        for empty_setting in ([], (), None):
+            for name, headers in self.FORGED_HEADERS.items():
+                with self.subTest(setting=repr(empty_setting), header=name):
+                    ident = resolve_ident(empty_setting, PEER, **headers)
+                    self.assertEqual(ident, PEER)
+
+    @override_settings(IPWARE_TRUSTED_PROXY_IPS=[])
+    def test_forged_headers_do_not_change_the_cache_key(self):
+        """The throttle cache key is identical with or without forged headers."""
+        throttle = ProbeThrottle()
+        plain_key = throttle.get_cache_key(build_request(PEER), None)
+        self.assertIn(PEER, plain_key)
+
+        for name, headers in self.FORGED_HEADERS.items():
+            with self.subTest(header=name):
+                forged_key = throttle.get_cache_key(build_request(PEER, **headers), None)
+                self.assertEqual(forged_key, plain_key)
+
+
