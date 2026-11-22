@@ -12,22 +12,15 @@ class BaseIPThrottle(throttling.SimpleRateThrottle):
 
     def get_ident(self, request):
         trusted_proxies = settings.IPWARE_TRUSTED_PROXY_IPS
+        peer = request.META.get("REMOTE_ADDR")
 
         # Never trust client-supplied forwarding headers when no proxy is
         # explicitly trusted. REMOTE_ADDR is supplied by the socket connection.
-        if not trusted_proxies:
-            return request.META.get("REMOTE_ADDR") or super().get_ident(request)
+        if not trusted_proxies or peer not in trusted_proxies:
+            return peer or super().get_ident(request)
 
-        client_ip, _ = get_client_ip(
-            request,
-            proxy_trusted_ips=trusted_proxies,
-            strict=True,
-        )
-        # If the proxy chain is not trusted/valid, group requests by the
-        # immediate peer instead of falling back to an untrusted header.
-        return (
-            client_ip or request.META.get("REMOTE_ADDR") or super().get_ident(request)
-        )
+        client_ip, _ = get_client_ip(request, proxy_trusted_ips=trusted_proxies, strict=True)
+        return client_ip or peer or super().get_ident(request)
 
     def get_cache_key(self, request, view):
         """Build a scoped cache key from this request's client IP."""
