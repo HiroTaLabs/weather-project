@@ -1,10 +1,11 @@
-from datetime import timedelta
 import re
+from datetime import timedelta
 from urllib.parse import urlparse
+from unittest.mock import patch
 
-from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.cache import cache
+from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -268,6 +269,15 @@ class ConfirmActivationTest(TestCase):
     def _confirm_url(self, token):
         return reverse("activation-confirm", kwargs={"token": token})
     
+    def _snapshot(self):
+        self.user.refresh_from_db()
+        ignored = {"is_verified", "update_at"}
+        return {
+            f.name: getattr(self.user, f.name)
+            for f in User._meta.concrete_fields
+            if f.name not in ignored
+        }
+    
     def test_valid_token_sets_is_verified_without_changing_is_active(self):
         inactive_user = User.objects.create_user(
             username="inactiveconfirmuser",
@@ -286,28 +296,21 @@ class ConfirmActivationTest(TestCase):
         self.assertTrue(inactive_user.is_verified)
         
     def test_repeating_valid_confirmation_is_safe_and_preserves_data(self):
-        self.user.username = "unchanged_username"
-        self.user.save(update_fields=["username"])
-        initial_updated_at = self.user.update_at
         token = str(SendActivationToken.for_user(self.user))
+        before = self._snapshot()
 
-        first_response = self.client.get(self._confirm_url(token))
-        self.assertEqual(first_response.status_code, status.HTTP_200_OK)
-
-        self.user.refresh_from_db()
+        first = self.client.get(self._confirm_url(token))
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertEqual(self._snapshot(), before)
         self.assertTrue(self.user.is_verified)
-        updated_after_first = self.user.update_at
 
-        second_response = self.client.get(self._confirm_url(token))
-        self.assertEqual(second_response.status_code, status.HTTP_200_OK)
+        with patch.object(User, "save") as mock_save:
+            second = self.client.get(self._confirm_url(token))
 
-        self.user.refresh_from_db()
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        mock_save.assert_not_called()
+        self.assertEqual(self._snapshot(), before)
         self.assertTrue(self.user.is_verified)
-        self.assertTrue(self.user.is_active)
-        self.assertEqual(self.user.username, "unchanged_username")
-        self.assertEqual(self.user.email, "confirmact@example.com")
-        self.assertEqual(self.user.update_at, updated_after_first)
-        self.assertGreaterEqual(updated_after_first, initial_updated_at)
     
     def test_invalid_expired_wrong_type_malformed_or_deleted_user_token_rejected(self):
         valid_token = str(SendActivationToken.for_user(self.user))
