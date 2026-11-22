@@ -11,9 +11,9 @@ from django.urls import reverse
 
 from rest_framework import status
 from rest_framework.test import APIClient
-from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.tokens import RefreshToken, AccessToken
 
-from accounts.tokens import SendActivationToken
+from accounts.tokens import SendActivationToken, PasswordResetToken
 
 User = get_user_model()
 
@@ -322,8 +322,6 @@ class ConfirmActivationTest(TestCase):
         expired_token_obj.set_exp(lifetime=timedelta(seconds=-10))
         expired_token = str(expired_token_obj)
         
-        wrong_type_token = str(RefreshToken.for_user(self.user))
-        
         temp_user = User.objects.create_user(
             username="deletedactuser",
             email="deletedact@example.com",
@@ -336,16 +334,20 @@ class ConfirmActivationTest(TestCase):
         bad_tokens = {
             "tampered_token":tampered_token,
             "expired_token":expired_token,
-            "wrong_type_token":wrong_type_token,
             "deleted_user_token":deleted_user_token,
             "not_a_jwt_token":"not-a-jwt-token",
-            "header":"header.payload",
+            "two_segments_only":"header.payload",
+            "RefreshToken_type":str(RefreshToken.for_user(self.user)),
+            "missing_user_id_claim": str(SendActivationToken()),
+            "password_reset_type": str(PasswordResetToken.for_user(self.user)),
+            "access_type": str(AccessToken.for_user(self.user)),
         }
         
         for name, bad_token in bad_tokens.items():
             with self.subTest(case=name):
                 resp = self.client.get(self._confirm_url(bad_token))
                 self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("details", resp.data)
 
         self.user.refresh_from_db()
         self.assertFalse(self.user.is_verified)
