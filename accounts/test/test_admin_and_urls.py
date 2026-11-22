@@ -185,3 +185,35 @@ class AdminPagesTest(TestCase):
                 self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
 
+class AccountUrlsTest(TestCase):
+    """Test that account URL names map to the intended paths and views."""
+
+    TOKEN = "sample-token"
+
+    # URL name -> (kwargs, path after the accounts prefix, expected view class)
+    EXPECTED_ROUTES = {
+        "sign-up": ({}, "sign-up/", views.SignUpApiView),
+        "logout": ({}, "logout/", views.LogoutApiView),
+        "change-password": ({}, "change-password/", views.ChangePasswordApiView),
+        "reset-password": ({}, "reset-password/", views.ResetPasswordApiView),
+        "reset-password-confirm": (
+            {"token": TOKEN},
+            f"reset-password/confirm/{TOKEN}/",
+            views.ResetPasswordConfirmApiView,
+        ),
+        "activation": ({}, "send-activation/", views.SendActivationApiView),
+        "activation-confirm": (
+            {"token": TOKEN},
+            f"send-activation/confirm/{TOKEN}/",
+            views.ConfirmApiViewActivation,
+        ),
+        "resend-activation": ({}, "resend-activation/", views.SendActivationApiView),
+        "token_obtain_pair": ({}, "token/", views.LoginApiView),
+        "token_refresh": ({}, "token/refresh/", TokenRefreshView),
+        "token_verify": ({}, "token/verify/", TokenVerifyView),
+    }
+
+    def setUp(self):
+        """Work out the prefix the accounts URLs are mounted under."""
+        self.prefix = reverse("sign-up")[: -len("sign-up/")]
+
