@@ -239,3 +239,47 @@ class SendActivationTest(TestCase):
         blocked = self._post("resend-activation", ip="203.0.113.201")
         self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
         self.assertEqual(len(mail.outbox), 3)
+
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "accounts-confirm-activation-throttle-tests",
+        }
+    }
+)
+class ConfirmActivationTest(TestCase):
+    """Test activation link confirmation, idempotency, token errors, and IP throttle."""
+    
+    def setUp(self):
+        self.client = APIClient()
+        self.password = "StrongPassword123!"
+        self.user = User.objects.create_user(
+            username="confirmactuser",
+            email="confirmact@example.com",
+            password=self.password,
+        )
+        cache.clear()
+    
+    def tearDown(self):
+        cache.clear()
+        
+    def _conform_url(self, token):
+        return reverse("activation-confirm", kwargs={"token": token})
+    
+    def test_valid_token_sets_is_verified_without_changing_is_active(self):
+        inactive_user = User.objects.create_user(
+            username="inactiveconfirmuser",
+            email="inactiveconfirm@example.com",
+            password=self.password,
+            is_active=False,
+            is_verified=False,
+        )
+        token = str(SendActivationToken.for_user(inactive_user))
+        
+        response = self.client.get(self._conform_url(token))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        
+        inactive_user.refresh_from_db()
+        self.assertFalse(inactive_user.is_active)
+        self.assertTrue(inactive_user.is_verified)

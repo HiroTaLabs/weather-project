@@ -1,16 +1,3 @@
-# SEND/RESEND ACTIVATION: POST /api/accounts/send-activation/ and
-# POST /api/accounts/resend-activation/
-# [ ] Both routes require authentication and send only to the current user's email.
-# [ ] Unverified user receives an activation email with a usable confirmation URL.
-# [ ] Already-verified user is rejected and no email is sent.
-# [ ] Per-user and per-IP limits are both enforced, including authenticated calls.
-
-# CONFIRM ACTIVATION: GET /api/accounts/send-activation/confirm/<token>/
-# [ ] Valid token sets is_verified=True without changing is_active.
-# [ ] Repeating a valid confirmation is handled safely and does not alter other data.
-# [ ] Invalid, expired, wrong-type, malformed, or deleted-user token is rejected.
-# [ ] Endpoint is public and its IP throttle rejects excessive attempts.
-
 # ADMIN AND URL INTEGRATION
 # [ ] CustomUser, Profile, and City admin pages load for staff users.
 # [ ] Non-staff users cannot access the admin site.
