@@ -59,3 +59,15 @@ def resolve_ident(proxies, remote_addr, forwarded_for=None, **headers):
         return ProbeThrottle().get_ident(request)
 
 
+class NoTrustedProxiesTest(SimpleTestCase):
+    """Without trusted proxies, forged forwarding headers must not matter."""
+
+    FORGED_HEADERS = {
+        "x_forwarded_for": {"HTTP_X_FORWARDED_FOR": CLIENT},
+        "x_forwarded_for_chain": {"HTTP_X_FORWARDED_FOR": f"{CLIENT}, {PROXY_1}"},
+        "x_real_ip": {"HTTP_X_REAL_IP": CLIENT},
+        "forwarded": {"HTTP_FORWARDED": f"for={CLIENT}"},
+        "cf_connecting_ip": {"HTTP_CF_CONNECTING_IP": CLIENT},
+        "true_client_ip": {"HTTP_TRUE_CLIENT_IP": CLIENT},
+    }
+
