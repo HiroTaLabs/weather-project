@@ -264,7 +264,7 @@ class ConfirmActivationTest(TestCase):
     def tearDown(self):
         cache.clear()
         
-    def _conform_url(self, token):
+    def _confirm_url(self, token):
         return reverse("activation-confirm", kwargs={"token": token})
     
     def test_valid_token_sets_is_verified_without_changing_is_active(self):
@@ -277,9 +277,33 @@ class ConfirmActivationTest(TestCase):
         )
         token = str(SendActivationToken.for_user(inactive_user))
         
-        response = self.client.get(self._conform_url(token))
+        response = self.client.get(self._confirm_url(token))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         
         inactive_user.refresh_from_db()
         self.assertFalse(inactive_user.is_active)
         self.assertTrue(inactive_user.is_verified)
+        
+    def test_repeating_valid_confirmation_is_safe_and_preserves_data(self):
+        self.user.username = "unchanged_username"
+        self.user.save(update_fields=["username"])
+        initial_updated_at = self.user.update_at
+        token = str(SendActivationToken.for_user(self.user))
+
+        first_response = self.client.get(self._confirm_url(token))
+        self.assertEqual(first_response.status_code, status.HTTP_200_OK)
+
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.is_verified)
+        updated_after_first = self.user.update_at
+
+        second_response = self.client.get(self._confirm_url(token))
+        self.assertEqual(second_response.status_code, status.HTTP_200_OK)
+
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.is_verified)
+        self.assertTrue(self.user.is_active)
+        self.assertEqual(self.user.username, "unchanged_username")
+        self.assertEqual(self.user.email, "confirmact@example.com")
+        self.assertEqual(self.user.update_at, updated_after_first)
+        self.assertGreaterEqual(updated_after_first, initial_updated_at)
