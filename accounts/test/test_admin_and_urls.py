@@ -217,3 +217,17 @@ class AccountUrlsTest(TestCase):
         """Work out the prefix the accounts URLs are mounted under."""
         self.prefix = reverse("sign-up")[: -len("sign-up/")]
 
+    def test_accounts_urls_are_mounted_under_api_accounts(self):
+        """The accounts URLs live under ``/api/accounts/``.
+
+        This is the only place the mount point is hard-coded. Change it here
+        if the project's root URL configuration changes.
+        """
+        self.assertEqual(self.prefix, "/api/accounts/")
+
+    def test_url_names_reverse_to_the_expected_paths(self):
+        """Each URL name reverses to its documented public path."""
+        for name, (kwargs, suffix, _view) in self.EXPECTED_ROUTES.items():
+            with self.subTest(name=name):
+                self.assertEqual(reverse(name, kwargs=kwargs), self.prefix + suffix)
+
