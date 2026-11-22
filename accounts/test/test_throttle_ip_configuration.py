@@ -175,3 +175,20 @@ class TrustedProxiesTest(SimpleTestCase):
                     resolve_ident(proxies, remote, forwarded_for), remote
                 )
 
+    def test_forwarding_headers_ignored_when_peer_is_not_a_trusted_proxy(self):
+        """A direct client cannot choose its IP by copying a trusted proxy.
+
+        The peer (``REMOTE_ADDR``) is not a trusted proxy, but it sends a
+        chain that ends with a trusted proxy address. The header looks valid
+        but did not come from the proxy, so it must be ignored and the peer's
+        own IP used. Otherwise an attacker could rotate fake client IPs to
+        avoid every IP-based throttle.
+        """
+        for forged_client in ("6.6.6.6", "7.7.7.7", CLIENT):
+            with self.subTest(forged_client=forged_client):
+                ident = resolve_ident(
+                    [PROXY_1], PEER, f"{forged_client}, {PROXY_1}"
+                )
+                self.assertEqual(ident, PEER)
+
+
