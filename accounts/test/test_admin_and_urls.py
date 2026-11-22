@@ -231,3 +231,34 @@ class AccountUrlsTest(TestCase):
             with self.subTest(name=name):
                 self.assertEqual(reverse(name, kwargs=kwargs), self.prefix + suffix)
 
+    def test_url_names_resolve_to_the_intended_views(self):
+        """Each path resolves back to its URL name, view class, and URL kwargs."""
+        for name, (kwargs, suffix, view_class) in self.EXPECTED_ROUTES.items():
+            with self.subTest(name=name):
+                match = resolve(self.prefix + suffix)
+                self.assertEqual(match.url_name, name)
+                self.assertIs(match.func.view_class, view_class)
+                self.assertEqual(match.kwargs, kwargs)
+
+    def test_every_declared_url_is_covered_by_these_tests(self):
+        """A route added to ``accounts/urls.py`` must also be added to the tests."""
+        declared_names = {pattern.name for pattern in accounts_urls.urlpatterns}
+        self.assertEqual(declared_names, set(self.EXPECTED_ROUTES))
+
+    def test_unknown_paths_return_404(self):
+        """Unknown, misspelled, legacy, and mis-mounted paths return 404."""
+        paths = {
+            "unknown_route": self.prefix + "does-not-exist/",
+            "accounts_root": self.prefix,
+            "old_misspelled_sign_up": self.prefix + "sing-up/",
+            "old_double_api_prefix": self.prefix + "api/token/verify/",
+            "confirm_without_token": self.prefix + "send-activation/confirm/",
+            "reset_confirm_without_token": self.prefix + "reset-password/confirm/",
+            "extra_segment_after_route": self.prefix + "token/refresh/extra/",
+            "token_route_outside_prefix": "/token/",
+        }
+
+        for name, path in paths.items():
+            with self.subTest(case=name):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
