@@ -242,6 +242,7 @@ class SendActivationTest(TestCase):
         self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
         self.assertEqual(len(mail.outbox), 3)
 
+
 @override_settings(
     CACHES={
         "default": {
@@ -252,8 +253,9 @@ class SendActivationTest(TestCase):
 )
 class ConfirmActivationTest(TestCase):
     """Test activation link confirmation, idempotency, token errors, and IP throttle."""
-    
+
     def setUp(self):
+        """Create an unverified user and start with an empty cache."""
         self.client = APIClient()
         self.password = "StrongPassword123!"
         self.user = User.objects.create_user(
@@ -262,14 +264,25 @@ class ConfirmActivationTest(TestCase):
             password=self.password,
         )
         cache.clear()
-    
+
     def tearDown(self):
+        """Clear throttle state after each test."""
         cache.clear()
-        
+
     def _confirm_url(self, token):
+        """Return the confirmation URL for the given token string."""
         return reverse("activation-confirm", kwargs={"token": token})
-    
+
     def _snapshot(self):
+        """Return the test user's stored fields, except those allowed to change.
+
+        ``is_verified`` is expected to change on confirmation and ``update_at``
+        is an automatic timestamp, so both are left out. Every other stored
+        field (password, email, flags, and so on) must stay identical.
+
+        Returns:
+            A dictionary mapping field names to their current database values.
+        """
         self.user.refresh_from_db()
         ignored = {"is_verified", "update_at"}
         return {
@@ -277,8 +290,13 @@ class ConfirmActivationTest(TestCase):
             for f in User._meta.concrete_fields
             if f.name not in ignored
         }
-    
+
     def test_valid_token_sets_is_verified_without_changing_is_active(self):
+        """A valid token verifies the email and leaves ``is_active`` alone.
+
+        An inactive user is used on purpose: if the view wrongly activated
+        the account, ``is_active`` would flip to True and the test would fail.
+        """
         inactive_user = User.objects.create_user(
             username="inactiveconfirmuser",
             email="inactiveconfirm@example.com",
@@ -287,15 +305,22 @@ class ConfirmActivationTest(TestCase):
             is_verified=False,
         )
         token = str(SendActivationToken.for_user(inactive_user))
-        
+
         response = self.client.get(self._confirm_url(token))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        
+
         inactive_user.refresh_from_db()
         self.assertFalse(inactive_user.is_active)
         self.assertTrue(inactive_user.is_verified)
-        
+
     def test_repeating_valid_confirmation_is_safe_and_preserves_data(self):
+        """Confirming twice succeeds, changes only ``is_verified``, and the repeat writes nothing.
+
+        The first request must not change any field except ``is_verified``.
+        The second request must return 200 without calling ``save`` at all
+        (``update_at`` cannot prove this, since the view saves with
+        ``update_fields`` and ``auto_now`` is skipped).
+        """
         token = str(SendActivationToken.for_user(self.user))
         before = self._snapshot()
 
@@ -311,17 +336,25 @@ class ConfirmActivationTest(TestCase):
         mock_save.assert_not_called()
         self.assertEqual(self._snapshot(), before)
         self.assertTrue(self.user.is_verified)
-    
+
     def test_invalid_expired_wrong_type_malformed_or_deleted_user_token_rejected(self):
+        """Bad tokens get 400 with a ``details`` error and never verify the user.
+
+        Cases: tampered signature, expired token, token of a deleted user,
+        garbage strings, wrong token types (refresh, access, and password
+        reset), and an activation token missing its ``user_id`` claim. After
+        every case the user must still be unverified, so one wrongly accepted
+        token is reported by its own case and not by a later one.
+        """
         valid_token = str(SendActivationToken.for_user(self.user))
-        
-        header, payload, signature = str(valid_token).split(".")
+
+        header, payload, signature = valid_token.split(".")
         tampered_token = f"{header}.{payload}.{'A' * len(signature)}"
-        
+
         expired_token_obj = SendActivationToken.for_user(self.user)
         expired_token_obj.set_exp(lifetime=timedelta(seconds=-10))
         expired_token = str(expired_token_obj)
-        
+
         temp_user = User.objects.create_user(
             username="deletedactuser",
             email="deletedact@example.com",
@@ -330,29 +363,35 @@ class ConfirmActivationTest(TestCase):
         )
         deleted_user_token = str(SendActivationToken.for_user(temp_user))
         temp_user.delete()
-        
+
         bad_tokens = {
-            "tampered_token":tampered_token,
-            "expired_token":expired_token,
-            "deleted_user_token":deleted_user_token,
-            "not_a_jwt_token":"not-a-jwt-token",
-            "two_segments_only":"header.payload",
-            "RefreshToken_type":str(RefreshToken.for_user(self.user)),
-            "missing_user_id_claim": str(SendActivationToken()),
-            "password_reset_type": str(PasswordResetToken.for_user(self.user)),
+            "tampered_signature": tampered_token,
+            "expired": expired_token,
+            "deleted_user": deleted_user_token,
+            "not_a_jwt": "not-a-jwt-token",
+            "two_segments_only": "header.payload",
+            "refresh_type": str(RefreshToken.for_user(self.user)),
             "access_type": str(AccessToken.for_user(self.user)),
+            "password_reset_type": str(PasswordResetToken.for_user(self.user)),
+            "missing_user_id_claim": str(SendActivationToken()),
         }
-        
+
         for name, bad_token in bad_tokens.items():
             with self.subTest(case=name):
                 resp = self.client.get(self._confirm_url(bad_token))
                 self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIn("details", resp.data)
 
-        self.user.refresh_from_db()
-        self.assertFalse(self.user.is_verified)
-        
+                self.user.refresh_from_db()
+                self.assertFalse(self.user.is_verified)
+
     def test_public_endpoint_and_ip_throttle_rejects_excessive_attempts(self):
+        """The endpoint is public and the 11th request from one IP gets 429.
+
+        The client is anonymous, so ten 200 responses prove the endpoint needs
+        no authentication. The first request verifies the user and the other
+        nine get the "already verified" 200. The throttle then blocks the 11th.
+        """
         token = str(SendActivationToken.for_user(self.user))
         url = self._confirm_url(token)
         ip = "198.51.100.88"
@@ -360,8 +399,7 @@ class ConfirmActivationTest(TestCase):
         limit = 10
         for _ in range(limit):
             resp = self.client.get(url, REMOTE_ADDR=ip)
-            self.assertNotEqual(resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+            self.assertEqual(resp.status_code, status.HTTP_200_OK)
 
         blocked_resp = self.client.get(url, REMOTE_ADDR=ip)
         self.assertEqual(blocked_resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
-                
