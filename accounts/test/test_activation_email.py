@@ -1,3 +1,4 @@
+from datetime import timedelta
 import re
 from urllib.parse import urlparse
 
@@ -307,3 +308,55 @@ class ConfirmActivationTest(TestCase):
         self.assertEqual(self.user.email, "confirmact@example.com")
         self.assertEqual(self.user.update_at, updated_after_first)
         self.assertGreaterEqual(updated_after_first, initial_updated_at)
+    
+    def test_invalid_expired_wrong_type_malformed_or_deleted_user_token_rejected(self):
+        valid_token = str(SendActivationToken.for_user(self.user))
+        
+        header, payload, signature = str(valid_token).split(".")
+        tampered_token = f"{header}.{payload}.{'A' * len(signature)}"
+        
+        expired_token_obj = SendActivationToken.for_user(self.user)
+        expired_token_obj.set_exp(lifetime=timedelta(seconds=-10))
+        expired_token = str(expired_token_obj)
+        
+        wrong_type_token = str(RefreshToken.for_user(self.user))
+        
+        temp_user = User.objects.create_user(
+            username="deletedactuser",
+            email="deletedact@example.com",
+            password=self.password,
+            is_verified=False,
+        )
+        deleted_user_token = str(SendActivationToken.for_user(temp_user))
+        temp_user.delete()
+        
+        bad_tokens = {
+            "tampered_token":tampered_token,
+            "expired_token":expired_token,
+            "wrong_type_token":wrong_type_token,
+            "deleted_user_token":deleted_user_token,
+            "not_a_jwt_token":"not-a-jwt-token",
+            "header":"header.payload",
+        }
+        
+        for name, bad_token in bad_tokens.items():
+            with self.subTest(case=name):
+                resp = self.client.get(self._confirm_url(bad_token))
+                self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.is_verified)
+        
+    def test_public_endpoint_and_ip_throttle_rejects_excessive_attempts(self):
+        token = str(SendActivationToken.for_user(self.user))
+        url = self._confirm_url(token)
+        ip = "198.51.100.88"
+
+        limit = 10
+        for _ in range(limit):
+            resp = self.client.get(url, REMOTE_ADDR=ip)
+            self.assertNotEqual(resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+        blocked_resp = self.client.get(url, REMOTE_ADDR=ip)
+        self.assertEqual(blocked_resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+                
