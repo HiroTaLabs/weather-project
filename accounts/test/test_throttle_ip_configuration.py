@@ -134,3 +134,44 @@ class TrustedProxiesTest(SimpleTestCase):
                     resolve_ident(proxies, remote, forwarded_for), expected
                 )
 
+    def test_untrusted_or_malformed_chains_fall_back_to_the_immediate_peer(self):
+        """Chains that are not fully trusted resolve to ``REMOTE_ADDR``.
+
+        Every case here comes from a trusted proxy (the peer), but its header
+        is missing, malformed, incomplete, in the wrong order, or carries an
+        extra forged hop. None of them may be used to pick the client IP.
+
+        Note the ``client_without_proxy_hop`` case: a proxy that appends only
+        the client address (and not its own) does not form a valid chain, so
+        the proxy's own IP is used. Check how your real proxy builds the header.
+        """
+        cases = {
+            "no_forwarding_header": ([PROXY_1], PROXY_1, None),
+            "empty_header": ([PROXY_1], PROXY_1, ""),
+            "garbage_header": ([PROXY_1], PROXY_1, "garbage"),
+            "malformed_address_in_chain": ([PROXY_1], PROXY_1, f"not-an-ip, {PROXY_1}"),
+            "client_without_proxy_hop": ([PROXY_1], PROXY_1, CLIENT),
+            "unknown_last_hop": ([PROXY_1], PROXY_1, f"{CLIENT}, 192.0.2.5"),
+            "extra_forged_hop": (
+                [PROXY_1],
+                PROXY_1,
+                f"6.6.6.6, {CLIENT}, {PROXY_1}",
+            ),
+            "proxies_in_wrong_order": (
+                [PROXY_1, PROXY_2],
+                PROXY_2,
+                f"{CLIENT}, {PROXY_2}, {PROXY_1}",
+            ),
+            "chain_missing_a_trusted_proxy": (
+                [PROXY_1, PROXY_2],
+                PROXY_2,
+                f"{CLIENT}, {PROXY_1}",
+            ),
+        }
+
+        for name, (proxies, remote, forwarded_for) in cases.items():
+            with self.subTest(case=name):
+                self.assertEqual(
+                    resolve_ident(proxies, remote, forwarded_for), remote
+                )
+
