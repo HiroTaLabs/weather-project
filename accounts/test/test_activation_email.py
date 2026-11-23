@@ -316,7 +316,10 @@ class ConfirmActivationTest(TestCase):
         self.assertTrue(inactive_user.is_verified)
 
     def test_repeating_valid_confirmation_is_safe_and_preserves_data(self):
-        """Confirming twice succeeds, changes only ``is_verified``, and the repeat writes nothing.
+        """
+        Confirming twice succeeds,
+        changes only ``is_verified``,
+        and the repeat writes nothing.
 
         The first request must not change any field except ``is_verified``.
         The second request must return 200 without calling ``save`` at all
