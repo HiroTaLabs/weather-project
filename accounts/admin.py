@@ -48,6 +48,7 @@ class CustomUserAdmin(UserAdmin):
 class ProfileAdmin(admin.ModelAdmin):
     """Admin configuration for user weather preferences."""
 
+    list_select_related = ("user", "city")
     list_display = (
         "user",
         "city",
