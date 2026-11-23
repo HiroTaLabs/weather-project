@@ -48,7 +48,8 @@ class SignUpSerializer(serializers.ModelSerializer):
         if attrs.get("password") != attrs.get("password1"):
             raise serializers.ValidationError(
                 {
-                    "details": "passwords do not match honey, please be my guest and try again"
+                    "details": "passwords do not match honey,\
+                                please be my guest and try again"
                 }
             )
 
@@ -132,7 +133,9 @@ class ChangePasswordSerializer(serializers.Serializer):
     new_password = serializers.RegexField(
         regex=r"^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{6,}$",
         error_messages={
-            "invalid": "Password must be at least 6 characters long with at least one uppercase letter, one number, and one symbol."
+            "invalid": "Password must be at least 6 characters\
+                        long with at least one uppercase letter,\
+                        one number, and one symbol."
         },
         write_only=True,
         required=True,
@@ -212,7 +215,9 @@ class ResetPasswordConfirmSerializer(serializers.Serializer):
     new_password = serializers.RegexField(
         regex=r"^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&_\-])[A-Za-z\d@$!%*?&_\-,]{6,}$",
         error_messages={
-            "invalid": "Password must be at least 6 characters long with at least one uppercase letter, one number, and one symbol."
+            "invalid": "Password must be at least 6 characters\
+                long with at least one uppercase letter,\
+                    one number, and one symbol."
         },
         write_only=True,
         required=True,
@@ -236,7 +241,9 @@ class ResetPasswordConfirmSerializer(serializers.Serializer):
         if attrs["new_password"] != attrs["confirm_password"]:
             raise serializers.ValidationError(
                 {
-                    "confirm_password": "confirm password do not match to New passwords darling, are you paying attention."
+                    "confirm_password": "confirm password do not\
+                                        match to New passwords darling,\
+                                        are you paying attention."
                 }
             )
 
