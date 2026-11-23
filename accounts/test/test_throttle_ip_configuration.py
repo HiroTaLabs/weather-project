@@ -92,7 +92,9 @@ class NoTrustedProxiesTest(SimpleTestCase):
 
         for name, headers in self.FORGED_HEADERS.items():
             with self.subTest(header=name):
-                forged_key = throttle.get_cache_key(build_request(PEER, **headers), None)
+                forged_key = throttle.get_cache_key(
+                    build_request(PEER, **headers), None
+                )
                 self.assertEqual(forged_key, plain_key)
 
 
@@ -171,9 +173,7 @@ class TrustedProxiesTest(SimpleTestCase):
 
         for name, (proxies, remote, forwarded_for) in cases.items():
             with self.subTest(case=name):
-                self.assertEqual(
-                    resolve_ident(proxies, remote, forwarded_for), remote
-                )
+                self.assertEqual(resolve_ident(proxies, remote, forwarded_for), remote)
 
     def test_forwarding_headers_ignored_when_peer_is_not_a_trusted_proxy(self):
         """A direct client cannot choose its IP by copying a trusted proxy.
@@ -186,9 +186,7 @@ class TrustedProxiesTest(SimpleTestCase):
         """
         for forged_client in ("6.6.6.6", "7.7.7.7", CLIENT):
             with self.subTest(forged_client=forged_client):
-                ident = resolve_ident(
-                    [PROXY_1], PEER, f"{forged_client}, {PROXY_1}"
-                )
+                ident = resolve_ident([PROXY_1], PEER, f"{forged_client}, {PROXY_1}")
                 self.assertEqual(ident, PEER)
 
 

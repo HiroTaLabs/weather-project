@@ -29,18 +29,16 @@ class LoginAndJWTTest(TestCase):
         self.verify_url = reverse("token_verify")
 
         self.password = "StrongPassword123!"
-        
+
         self.user = User.objects.create_user(
-            username="activeuser",
-            email="active@example.com",
-            password=self.password
+            username="activeuser", email="active@example.com", password=self.password
         )
         cache.clear()
-        
+
     def tearDown(self):
         """Clear throttle cache entries created during the test."""
         cache.clear()
-        
+
     def _obtain_tokens(self, email=None, password=None):
         """Submit login credentials and return the API response.
 
@@ -59,24 +57,24 @@ class LoginAndJWTTest(TestCase):
             },
             format="json",
         )
-        
+
     def test_valid_credentials_return_usable_token_pair(self):
         """Valid credentials return access and refresh tokens accepted by verify."""
         response = self._obtain_tokens()
-        
+
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn("refresh", response.data)
         self.assertIn("access", response.data)
 
         refresh_token = RefreshToken(response.data["refresh"])
         self.assertEqual(str(refresh_token["user_id"]), str(self.user.pk))
-        
+
         verify_resp = self.client.post(
             self.verify_url,
             {"token": response.data["access"]},
             format="json",
         )
-        
+
         self.assertEqual(verify_resp.status_code, status.HTTP_200_OK)
 
         refresh_verify_resp = self.client.post(
@@ -85,7 +83,7 @@ class LoginAndJWTTest(TestCase):
             format="json",
         )
         self.assertEqual(refresh_verify_resp.status_code, status.HTTP_200_OK)
-        
+
     def test_wrong_password_unknown_email_and_inactive_user_rejected(self):
         """Incorrect credentials and inactive accounts cannot obtain tokens."""
         User.objects.create_user(
@@ -94,19 +92,19 @@ class LoginAndJWTTest(TestCase):
             password=self.password,
             is_active=False,
         )
-        
-        cases=[
+
+        cases = [
             {"email": self.user.email, "password": "WrongPassword123!"},
             {"email": "unknown@example.com", "password": self.password},
             {"email": "inactive@example.com", "password": self.password},
         ]
-        
+
         for payload in cases:
             response = self.client.post(self.login_url, payload, format="json")
             self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
             self.assertNotIn("refresh", response.data)
             self.assertNotIn("access", response.data)
-        
+
     def test_login_ip_and_ip_identifier_throttles_reject_excess_with_429(self):
         """Login limits apply per IP and per IP/account identifier."""
         for i in range(10):
@@ -124,7 +122,7 @@ class LoginAndJWTTest(TestCase):
             format="json",
         )
         self.assertEqual(ip_limited_resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
-        
+
         cache.clear()
         for i in range(5):
             resp = self.client.post(
@@ -141,8 +139,10 @@ class LoginAndJWTTest(TestCase):
             format="json",
             REMOTE_ADDR="10.0.0.5",
         )
-        self.assertEqual(ident_limited_resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
-        
+        self.assertEqual(
+            ident_limited_resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS
+        )
+
     def test_refresh_endpoint_issues_new_access_token_for_valid_refresh_token(self):
         """A valid refresh token produces an access token that verifies."""
         login_resp = self._obtain_tokens()
@@ -162,7 +162,7 @@ class LoginAndJWTTest(TestCase):
             format="json",
         )
         self.assertEqual(verify_resp.status_code, status.HTTP_200_OK)
-        
+
     def test_expired_refresh_token_cannot_be_refreshed(self):
         """An expired refresh token is rejected by the refresh endpoint."""
         refresh_token = RefreshToken.for_user(self.user)
@@ -175,7 +175,7 @@ class LoginAndJWTTest(TestCase):
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
-        
+
     def test_invalid_and_blacklisted_refresh_tokens_cannot_be_refreshed(self):
         """Malformed and blacklisted refresh tokens are rejected."""
         invalid_resp = self.client.post(
@@ -194,7 +194,7 @@ class LoginAndJWTTest(TestCase):
             format="json",
         )
         self.assertEqual(blacklisted_resp.status_code, status.HTTP_401_UNAUTHORIZED)
-        
+
     def test_verify_endpoint_accepts_valid_and_rejects_invalid_or_expired_tokens(self):
         """The verify endpoint accepts valid access tokens and rejects invalid ones."""
         valid_access = str(RefreshToken.for_user(self.user).access_token)
@@ -206,9 +206,9 @@ class LoginAndJWTTest(TestCase):
         self.assertEqual(valid_resp.status_code, status.HTTP_200_OK)
 
         refresh_token = RefreshToken.for_user(self.user).access_token
-        refresh_token["exp"] = int(timezone.now().timestamp()) -1
+        refresh_token["exp"] = int(timezone.now().timestamp()) - 1
         expired_access = str(refresh_token)
-        
+
         expired_resp = self.client.post(
             self.verify_url,
             {"token": expired_access},

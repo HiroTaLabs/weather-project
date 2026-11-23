@@ -8,6 +8,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 User = get_user_model()
 
+
 class LogOutTest(TestCase):
     """Test logout authentication, refresh-token blacklisting, and ownership."""
 
@@ -16,15 +17,13 @@ class LogOutTest(TestCase):
         self.client = APIClient()
         self.logout_url = reverse("logout")
         self.refresh_url = reverse("token_refresh")
-        
+
         self.password = "StrongPassword123!"
-                
+
         self.user = User.objects.create_user(
-            username="logoutuser",
-            email="logout@example.com",
-            password=self.password
+            username="logoutuser", email="logout@example.com", password=self.password
         )
-        
+
     def _auth_client_with_tokens(self):
         """Authenticate the client and return its refresh and access tokens.
 
@@ -35,7 +34,7 @@ class LogOutTest(TestCase):
         access = str(refresh.access_token)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
         return str(refresh), access
-    
+
     def test_anonymous_request_is_rejected(self):
         """Reject logout requests that do not include an authenticated user."""
         refresh = str(RefreshToken.for_user(self.user))
@@ -44,28 +43,27 @@ class LogOutTest(TestCase):
             {"refresh": refresh},
             format="json",
         )
-        
+
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
-        
+
     def test_authenticated_logout_blacklists_refresh_token_and_blocks_refresh(self):
         """Blacklist the current user's refresh token and prevent its reuse."""
         refresh_token, _ = self._auth_client_with_tokens()
-        
+
         logout_response = self.client.post(
             self.logout_url,
             {"refresh": refresh_token},
             format="json",
         )
         self.assertEqual(logout_response.status_code, status.HTTP_205_RESET_CONTENT)
-        
-        
+
         refresh_response = self.client.post(
             self.refresh_url,
             {"refresh": refresh_token},
             format="json",
         )
         self.assertEqual(refresh_response.status_code, status.HTTP_401_UNAUTHORIZED)
-        
+
     def test_missing_or_invalid_refresh_token_is_rejected(self):
         """Reject logout payloads with missing, empty, or malformed tokens."""
         self._auth_client_with_tokens()
