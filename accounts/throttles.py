@@ -19,7 +19,9 @@ class BaseIPThrottle(throttling.SimpleRateThrottle):
         if not trusted_proxies or peer not in trusted_proxies:
             return peer or super().get_ident(request)
 
-        client_ip, _ = get_client_ip(request, proxy_trusted_ips=trusted_proxies, strict=True)
+        client_ip, _ = get_client_ip(
+            request, proxy_trusted_ips=trusted_proxies, strict=True
+        )
         return client_ip or peer or super().get_ident(request)
 
     def get_cache_key(self, request, view):
