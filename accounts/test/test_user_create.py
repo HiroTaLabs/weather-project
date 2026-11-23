@@ -62,7 +62,7 @@ class UserModelTest(TestCase):
     def test_create_superuser_invalid_flags(self):
         """Superuser creation rejects an account without staff privileges."""
         with self.assertRaises(ValueError):
-            admin_user = User.objects.create_superuser(
+            User.objects.create_superuser(
                 username="testBadAdmin",
                 email="testemail@example.com",
                 password="TestPassword123",
@@ -188,14 +188,16 @@ class SignUpTest(TestCase):
             )
             self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    VALIDATORS = "django.contrib.auth.password_validation"
+
     @override_settings(
         AUTH_PASSWORD_VALIDATORS=[
             {
-                "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+                "NAME": f"{VALIDATORS}.MinimumLengthValidator",
                 "OPTIONS": {"min_length": 8},
             },
             {
-                "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
+                "NAME": f"{VALIDATORS}.NumericPasswordValidator",
             },
         ]
     )
