@@ -196,7 +196,8 @@ class ResetPasswordApiView(generics.GenericAPIView):
             {
                 "details": (
                     "If an account exists for this email, a password reset "
-                    "message will be sent, be patient and check your email inbox, sweetie. If you don't see it, please check your spam folder."
+                    "message will be sent, be patient and check your email inbox,\
+                    sweetie. If you don't see it, please check your spam folder."
                 )
             },
             status=status.HTTP_200_OK,
