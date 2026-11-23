@@ -115,9 +115,7 @@ class ChangePasswordTest(TestCase):
             {"email": self.user.email, "password": self.old_password},
             format="json",
         )
-        self.assertEqual(
-            old_login_response.status_code, status.HTTP_401_UNAUTHORIZED
-        )
+        self.assertEqual(old_login_response.status_code, status.HTTP_401_UNAUTHORIZED)
 
         new_login_response = self.client.post(
             self.login_url,

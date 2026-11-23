@@ -104,7 +104,9 @@ class RequestPasswordResetTest(TestCase):
 
         confirm_url = _match.group(0)
         parsed_path = urlparse(confirm_url).path
-        url_template = reverse("reset-password-confirm", kwargs={"token": "placeholder"})
+        url_template = reverse(
+            "reset-password-confirm", kwargs={"token": "placeholder"}
+        )
         expected_prefix = url_template.split("placeholder", maxsplit=1)[0]
 
         self.assertTrue(parsed_path.startswith(expected_prefix))

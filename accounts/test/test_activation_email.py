@@ -141,7 +141,9 @@ class SendActivationTest(TestCase):
                     data={"email": other_user.email},
                 )
 
-                self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+                self.assertEqual(
+                    response.status_code, status.HTTP_200_OK, response.data
+                )
                 self.assertIn("details", response.data)
                 self.assertEqual(len(mail.outbox), 1)
                 self.assertEqual(mail.outbox[0].to, [self.user.email])
