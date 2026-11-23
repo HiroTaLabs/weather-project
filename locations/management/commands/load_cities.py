@@ -1,6 +1,9 @@
 """Import populated places from the GeoNames cities15000 dataset."""
 
-import urllib.request, zipfile, io, csv
+import urllib.request
+import zipfile
+import io
+import csv
 from django.core.management.base import BaseCommand
 
 from locations.models import City
@@ -49,6 +52,7 @@ class Command(BaseCommand):
                 after = City.objects.count()
         self.stdout.write(
             self.style.SUCCESS(
-                f"Processed {len(batch)} cities -- number of tabel we had: {before} - number of tabel we have: {after} "
+                f"Processed {len(batch)} cities. "
+                f"Cities in DB: {before} -> {after} (added {after - before})."
             )
         )
