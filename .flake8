@@ -11,8 +11,9 @@ exclude =
 	dist,
 	staticfiles,
 	media,
-    settings.py,
-    __init__
+    __init__,
+	apps.py
 
 per-file-ignores =
 	__init__.py:F401
+	config/settings.py:E501
