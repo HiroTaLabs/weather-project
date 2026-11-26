@@ -1,3 +1,7 @@
+import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+
 from .exceptions import (
     ProviderAuthError,
 )
@@ -24,3 +28,21 @@ class OpenWeatherClient:
             max_retries=max_retries,
             backoff_factor=backoff_factor
         )
+
+    def _build_session(
+        self,
+        max_retries: int,
+        backoff_factor: float
+    ) -> requests.session:
+        session = requests.session()
+        retry = Retry(
+            total=max_retries,
+            backoff_factor=backoff_factor,
+            status_forcelist=(500, 502, 503, 504),
+            allowed_methods=("GET", ),
+            raise_on_status=False,
+        )
+        adapter = HTTPAdapter(max_retries=retry)
+        session.mount("https://", adapter)
+        session.mount("http://", adapter)
+        return session
