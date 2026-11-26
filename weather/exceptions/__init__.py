@@ -1,10 +1,16 @@
-from .api_exceptions import UpstreamServiceError, UpstreamTimeout, ServiceUnavailable
+from .api_exceptions import (
+    UpstreamServiceError,
+    UpstreamTimeout,
+    ServiceUnavailable,
+)
+
 from .exceptions import (
     ProviderAuthError,
     ProviderRateLimited,
     ProviderTimeout,
     ProviderUnavailable,
-    ProviderBadResponse
+    ProviderBadResponse,
+    WeatherProviderError
 )
 
 __all__ = [
@@ -15,5 +21,6 @@ __all__ = [
     "ProviderRateLimited",
     "ProviderTimeout",
     "ProviderUnavailable",
-    "ProviderBadResponse"
+    "ProviderBadResponse",
+    "WeatherProviderError"
 ]
