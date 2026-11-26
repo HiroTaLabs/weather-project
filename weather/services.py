@@ -98,3 +98,6 @@ class OpenWeatherClient:
 
     def get_forecast(self, lat: float, lon: float) -> dict:
         return self._get("forecast", lat=lat, lon=lon)
+
+    def close(self) -> None:
+        self.session.close()
