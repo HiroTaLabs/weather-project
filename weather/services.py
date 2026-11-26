@@ -4,6 +4,10 @@ from urllib3.util.retry import Retry
 
 from .exceptions import (
     ProviderAuthError,
+    ProviderBadResponse,
+    ProviderRateLimited,
+    ProviderTimeout,
+    ProviderUnavailable,
 )
 
 
@@ -46,3 +50,45 @@ class OpenWeatherClient:
         session.mount("https://", adapter)
         session.mount("http://", adapter)
         return session
+
+    def _get(self, endpoint: str, lat: float, lon: float) -> dict:
+        url = f"{self.base_url}/{endpoint.lstrip("/")}"
+        params = {
+            "lat": lat,
+            "lon": lon,
+            "units": "metric",
+            "appid": self.api_key,
+        }
+        try:
+            response = self.session.get(url, params=params, timeout=self.timeout)
+        except requests.Timeout as exc:
+            raise ProviderTimeout("Weather provider timed out.") from exc
+        except requests.RequestException as exc:
+            raise ProviderUnavailable(
+                "Network error while contacting weather provider."
+            ) from exc
+
+        if response.status_code in (401, 403):
+            raise ProviderAuthError("Invalid OpenWeather API key")
+        if response.status_code == 429:
+            raise ProviderRateLimited("OpenWeather rate limit reached")
+        if response.status_code in (400, 404):
+            raise ProviderBadResponse(
+                "Invalid request or location not found at provider"
+            )
+        if response.status_code >= 500:
+            raise ProviderUnavailable("OpenWeather server error.")
+        if response.status_code != 200:
+            raise ProviderBadResponse(f"Unexpected status code: {response.status_code}")
+
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise ProviderBadResponse(
+                "Invalid JSON received from weather provider."
+            ) from exc
+
+        if not isinstance(data, dict):
+            raise ProviderBadResponse("Unexpected payload format from weather provider")
+
+        return data
