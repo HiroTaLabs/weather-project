@@ -95,3 +95,6 @@ class OpenWeatherClient:
 
     def get_current_weather(self, lat: float, lon: float) -> dict:
         return self._get("weather", lat=lat, lon=lon)
+
+    def get_forecast(self, lat: float, lon: float) -> dict:
+        return self._get("forecast", lat=lat, lon=lon)
