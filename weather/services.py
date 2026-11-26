@@ -92,3 +92,6 @@ class OpenWeatherClient:
             raise ProviderBadResponse("Unexpected payload format from weather provider")
 
         return data
+
+    def get_current_weather(self, lat: float, lon: float) -> dict:
+        return self._get("weather", lat=lat, lon=lon)
