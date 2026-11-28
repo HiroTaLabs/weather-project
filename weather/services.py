@@ -61,12 +61,12 @@ class OpenWeatherClient:
         }
         try:
             response = self.session.get(url, params=params, timeout=self.timeout)
-        except requests.Timeout as exc:
-            raise ProviderTimeout("Weather provider timed out.") from exc
-        except requests.RequestException as exc:
+        except requests.Timeout:
+            raise ProviderTimeout("Weather provider timed out.") from None
+        except requests.RequestException:
             raise ProviderUnavailable(
                 "Network error while contacting weather provider."
-            ) from exc
+            ) from None
 
         if response.status_code in (401, 403):
             raise ProviderAuthError("Invalid OpenWeather API key")
