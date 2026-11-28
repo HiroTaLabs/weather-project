@@ -37,8 +37,8 @@ class OpenWeatherClient:
         self,
         max_retries: int,
         backoff_factor: float
-    ) -> requests.session:
-        session = requests.session()
+    ) -> requests.Session:
+        session = requests.Session()
         retry = Retry(
             total=max_retries,
             backoff_factor=backoff_factor,
@@ -52,7 +52,7 @@ class OpenWeatherClient:
         return session
 
     def _get(self, endpoint: str, lat: float, lon: float) -> dict:
-        url = f"{self.base_url}/{endpoint.lstrip("/")}"
+        url = f"{self.base_url}/{endpoint.lstrip('/')}"
         params = {
             "lat": lat,
             "lon": lon,
