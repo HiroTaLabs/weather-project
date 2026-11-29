@@ -1,6 +1,9 @@
 import requests
+from functools import lru_cache
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
+
+from django.conf import settings
 
 from .exceptions import (
     ProviderAuthError,
@@ -107,3 +110,14 @@ class OpenWeatherClient:
 
     def __exit__(self, exc_type, exc, tb) -> None:
         self.close()
+
+
+@lru_cache(maxsize=1)
+def get_weather_client() -> OpenWeatherClient:
+    """Return the shared OpenWeatherMap client, creating it on first use.
+
+    The client is created once per process, so its ``requests.Session`` can
+    reuse connections. Do not call this at import time.
+    """
+
+    return OpenWeatherClient(api_key=settings.OPENWEATHER_API_KEY)
