@@ -101,3 +101,9 @@ class OpenWeatherClient:
 
     def close(self) -> None:
         self.session.close()
+
+    def __enter__(self) -> "OpenWeatherClient":
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.close()
