@@ -10,7 +10,7 @@ def _to_iso_utc(timestamp: int) -> str:
     ).isoformat().replace("+00:00", "Z")
 
 
-def normalize_current_weather(raw: dict, city) -> dict:
+def normalize_current_weather(raw: dict, city, *, cached: bool = False) -> dict:
     try:
         weather_item = raw["weather"][0]
         main = raw["main"]
@@ -56,7 +56,7 @@ def normalize_current_weather(raw: dict, city) -> dict:
             },
             "source": {
                 "provider": "OpenWeatherMap",
-                "cached": False,
+                "cached": cached,
             }
         }
     except (KeyError, IndexError, TypeError):
