@@ -13,6 +13,9 @@ def _to_iso_utc(timestamp: int) -> str:
 def normalize_current_weather(raw: dict, city) -> dict:
     try:
         weather_item = raw["weather"][0]
+        main = raw["main"]
+        wind = raw.get("wind", {})
+        sys_data = raw.get("sys", {})
         return {
             "city": {
                 "id": city.id,
@@ -28,6 +31,33 @@ def normalize_current_weather(raw: dict, city) -> dict:
                 "description": weather_item["description"],
                 "icon": weather_item["icon"]
             },
+            "temperature": {
+                "current": main["temp"],
+                "feels_like": main["feels_like"],
+                "min": main["temp_min"],
+                "max": main["temp_max"]
+            },
+            "atmosphere": {
+              "humidity": main["humidity"],
+              "pressure": main["pressure"],
+              "visibility": raw.get("visibility", None)
+            },
+            "wind": {
+                "speed": wind.get("speed", None),
+                "direction": wind.get("deg", None)
+            },
+            "sun": {
+                "sunrise": _to_iso_utc(
+                    sys_data["sunrise"]
+                ) if "sunrise" in sys_data else None,
+                "sunset": _to_iso_utc(
+                    sys_data["sunset"]
+                ) if "sunset" in sys_data else None
+            },
+            "source": {
+                "provider": "OpenWeatherMap",
+                "cached": False,
+            }
         }
     except (KeyError, IndexError, TypeError):
         raise ProviderBadResponse("Unexpected payload from weather provider") from None
