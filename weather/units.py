@@ -27,3 +27,27 @@ UNIT_LABELS = {
         "wind_speed": "mph",
     },
 }
+
+
+def celsius_to_fahrenheit(celsius: float) -> float:
+    """Convert a temperature from degrees Celsius to degrees Fahrenheit."""
+    return celsius * 9 / 5 + 32
+
+
+def ms_to_mph(meters_per_second: float) -> float:
+    """Convert a speed from meters per second to miles per hour."""
+    return meters_per_second * MS_TO_MPH
+
+
+def convert_temperature(celsius, system):
+    """Return a metric temperature in the requested unit system (None stays None)."""
+    if celsius is None or system == UnitSystem.IMPERIAL:
+        return celsius
+    return celsius_to_fahrenheit(celsius)
+
+
+def convert_wind_speed(meters_per_second, system):
+    """Return a metric wind speed in the requested unit system (None stays None)."""
+    if meters_per_second is None or system == UnitSystem.METRIC:
+        return meters_per_second
+    return ms_to_mph(meters_per_second)
