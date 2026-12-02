@@ -12,7 +12,7 @@ class WeatherQuerySerializer(serializers.Serializer):
     units = serializers.ChoiceField(
         choices=UnitSystem.choices,
         required=False,
-        default=UnitSystem.METRIC
+        default=UnitSystem.METRIC,
     )
 
 
@@ -27,25 +27,41 @@ class WeatherCitySerializer(serializers.Serializer):
 class CurrentWeatherSerializer(serializers.Serializer):
     """Current weather block of the weather response."""
 
-    city = WeatherCitySerializer()
-    temperature = serializers.FloatField()
-    humidity = serializers.IntegerField()
-    pressure = serializers.IntegerField()
-    wind_speed = serializers.FloatField()
-    wind_direction = serializers.IntegerField()
-    description = serializers.CharField()
+    city = serializers.DictField()
+    units = serializers.CharField()
+    observed_at = serializers.CharField()
+    condition = serializers.DictField()
+    temperature = serializers.DictField()
+    atmosphere = serializers.DictField()
+    wind = serializers.DictField()
+    sun = serializers.DictField()
+    source = serializers.DictField()
 
     def to_representation(self, instance):
         """Convert units, round values, and add the unit labels"""
-        system = self.context.get("units_system", UnitSystem.METRIC)
-        data = dict(instance)
-        data["temperature"] = convert_temperature(data["temperature"], system)
-        data["wind_speed"] = convert_wind_speed(data["wind_speed"], system)
-        data["temperature"] = round(data["temperature"], 1)
+        system = self.context.get("units", UnitSystem.METRIC)
+        data = super().to_representation(instance)
 
-        result = super().to_representation(data)
-        result["temperature"] = round(result["temperature"], 1)
-        if result["wind_speed"] is not None:
-            result["wind_speed"] = round(result["wind_speed"], 1)
-        result["units"] = UNIT_LABELS[system]
-        return result
+        temp_data = {}
+        for key, value in data.get("temperature", {}).items():
+            converted = convert_temperature(value, system)
+            temp_data[key] = (
+                round(converted, 1)
+                if isinstance(converted, (int, float))
+                else converted
+            )
+
+        wind_data = dict(data.get("wind", {}))
+        if "speed" in wind_data:
+            converted_speed = convert_wind_speed(wind_data["speed"], system)
+            wind_data["speed"] = (
+                round(converted_speed, 1)
+                if isinstance(converted_speed, (int, float))
+                else converted_speed
+            )
+
+        data["temperature"] = temp_data
+        data["wind"] = wind_data
+        data["unit"] = system
+        data["unit_labels"] = UNIT_LABELS[system]
+        return data
