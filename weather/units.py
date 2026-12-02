@@ -41,7 +41,7 @@ def ms_to_mph(meters_per_second: float) -> float:
 
 def convert_temperature(celsius, system):
     """Return a metric temperature in the requested unit system (None stays None)."""
-    if celsius is None or system == UnitSystem.IMPERIAL:
+    if celsius is None or system != UnitSystem.IMPERIAL:
         return celsius
     return celsius_to_fahrenheit(celsius)
 
