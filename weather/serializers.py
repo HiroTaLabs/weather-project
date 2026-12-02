@@ -13,3 +13,11 @@ class WeatherQuerySerializer(serializers.Serializer):
         required=False,
         default="metric"
     )
+
+
+class WeatherCitySerializer(serializers.Serializer):
+    """City block of the weather response."""
+
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    country = serializers.CharField()
