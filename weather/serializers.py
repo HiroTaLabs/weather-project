@@ -28,7 +28,6 @@ class CurrentWeatherSerializer(serializers.Serializer):
     """Current weather block of the weather response."""
 
     city = serializers.DictField()
-    units = serializers.CharField()
     observed_at = serializers.CharField()
     condition = serializers.DictField()
     temperature = serializers.DictField()
@@ -62,6 +61,8 @@ class CurrentWeatherSerializer(serializers.Serializer):
 
         data["temperature"] = temp_data
         data["wind"] = wind_data
-        data["unit"] = system
-        data["unit_labels"] = UNIT_LABELS[system]
+        data["units"] = {
+            "system": system,
+            **UNIT_LABELS[system],
+        }
         return data
