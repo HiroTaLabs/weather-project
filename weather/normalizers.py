@@ -23,7 +23,6 @@ def normalize_current_weather(raw: dict, city, *, cached: bool = False) -> dict:
                 "country": city.country,
                 "timezone_offset": raw["timezone"]
                 },
-            "units": "metric",
             "observed_at": _to_iso_utc(raw["dt"]),
             "condition": {
                 "code": weather_item["id"],
