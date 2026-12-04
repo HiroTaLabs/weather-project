@@ -91,6 +91,7 @@ class CurrentWeatherSerializer(serializers.Serializer):
     wind = serializers.DictField()
     sun = serializers.DictField()
     source = serializers.DictField()
+    units = serializers.DictField(read_only=True)
 
     def to_representation(self, instance):
         """Convert measurements and attach the requested unit metadata.
@@ -99,14 +100,10 @@ class CurrentWeatherSerializer(serializers.Serializer):
         missing values remain unchanged. The resulting ``units`` block reports
         the selected system and labels for temperature and wind speed.
         """
-        system = self.context.get("units", UnitSystem.METRIC)
+        system = self.context.get("units") or UnitSystem.METRIC
         data = super().to_representation(instance)
 
-        temp_data = _convert_temperatures(data.get("temperature", {}), system)
-
-        wind_data = _convert_wind(data.get("wind", {}), system)
-
-        data["temperature"] = temp_data
-        data["wind"] = wind_data
+        data["temperature"] = _convert_temperatures(data.get("temperature", {}), system)
+        data["wind"] = _convert_wind(data.get("wind", {}), system)
         data["units"] = _units_block(system)
         return data
