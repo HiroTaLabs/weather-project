@@ -1,9 +1,12 @@
+"""Convert provider weather payloads into the API's internal data shape."""
+
 from datetime import datetime, timezone
 
 from .exceptions import ProviderBadResponse
 
 
 def _to_iso_utc(timestamp: int) -> str:
+    """Convert a Unix timestamp to an ISO 8601 UTC string ending in ``Z``."""
     return datetime.fromtimestamp(
         timestamp,
         tz=timezone.utc
@@ -11,6 +14,21 @@ def _to_iso_utc(timestamp: int) -> str:
 
 
 def normalize_current_weather(raw: dict, city, *, cached: bool = False) -> dict:
+    """Normalize an OpenWeatherMap current-weather response.
+
+    Args:
+        raw: Provider payload containing current conditions in metric units.
+        city: City model used to populate the response's city details.
+        cached: Whether the provider payload came from cache.
+
+    Raises:
+        ProviderBadResponse: If required fields are missing or malformed.
+
+    Returns:
+        A normalized dictionary with city, condition, temperature,
+        atmosphere, wind, sun, timestamp, and source sections. Values remain
+        in metric units; presentation-unit conversion is handled separately.
+    """
     try:
         weather_item = raw["weather"][0]
         main = raw["main"]
