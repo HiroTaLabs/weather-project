@@ -63,11 +63,7 @@ class WeatherQuerySerializer(serializers.Serializer):
     """
 
     city = serializers.PrimaryKeyRelatedField(queryset=City.objects.all())
-    units = serializers.ChoiceField(
-        choices=UnitSystem.choices,
-        required=False,
-        default=UnitSystem.METRIC,
-    )
+    units = serializers.ChoiceField(choices=UnitSystem.choices, required=False)
 
 
 class WeatherCitySerializer(serializers.Serializer):
