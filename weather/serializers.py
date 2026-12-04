@@ -7,6 +7,12 @@ from locations.models import City
 from .units import UnitSystem, UNIT_LABELS, convert_temperature, convert_wind_speed
 
 
+def _round_if_number(value):
+    """Round a number to one decimal place; return anything else unchanged."""
+
+    return round(value, 1) if isinstance(value, (int, float)) else value
+
+
 class WeatherQuerySerializer(serializers.Serializer):
     """Validate a current-weather request's city and preferred unit system.
 
@@ -62,9 +68,7 @@ class CurrentWeatherSerializer(serializers.Serializer):
         for key, value in data.get("temperature", {}).items():
             converted = convert_temperature(value, system)
             temp_data[key] = (
-                round(converted, 1)
-                if isinstance(converted, (int, float))
-                else converted
+                _round_if_number(converted)
             )
 
         wind_data = dict(data.get("wind", {}))
