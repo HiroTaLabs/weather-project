@@ -1,5 +1,3 @@
-"""Request validation and response serialization for weather endpoints."""
-
 from rest_framework import serializers
 
 from locations.models import City
