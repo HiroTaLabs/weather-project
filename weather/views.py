@@ -3,8 +3,13 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .serializers import CurrentWeatherSerializer, WeatherQuerySerializer
-from .services import get_current_weather
+from .serializers import (
+    CurrentWeatherSerializer,
+    WeatherQuerySerializer,
+    ForecastWeatherSerializer
+)
+
+from .services import get_current_weather, get_forecast
 from .units import UnitSystem
 
 from accounts.models import Profile
@@ -56,6 +61,26 @@ class CurrentWeatherView(APIView):
         normalized = get_current_weather(city)
 
         serializer = CurrentWeatherSerializer(
+            normalized,
+            context={"units": units, "request": request},
+        )
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class ForecastWeatherView(APIView):
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        query = WeatherQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+
+        city = query.validated_data["city"]
+        units = resolve_unit_system(request, query.validated_data.get("units"))
+
+        normalized = get_forecast(city)
+
+        serializer = ForecastWeatherSerializer(
             normalized,
             context={"units": units, "request": request},
         )
