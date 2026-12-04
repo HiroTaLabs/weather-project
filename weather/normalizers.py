@@ -78,3 +78,64 @@ def normalize_current_weather(raw: dict, city, *, cached: bool = False) -> dict:
         }
     except (KeyError, IndexError, TypeError):
         raise ProviderBadResponse("Unexpected payload from weather provider") from None
+
+
+def normalize_forecast(raw: dict, city, *, cached: bool = False) -> dict:
+    try:
+        raw_city = raw["city"]
+        timezone_offset = raw_city.get("timezone", raw.get("timezone", 0))
+        if timezone_offset is None:
+            raise KeyError("Missing timezone offset in forecast payload")
+
+        item = []
+        for entry in raw["list"]:
+            weather_item = entry["weather"][0]
+            main = entry["main"]
+            wind = entry.get("wind", {})
+            rain_mm = entry.get("rain", {}).get("3h", 0.0) or 0.0
+            snow_mm = entry.get("snow", {}).get("3h", 0.0) or 0.0
+            sys_data = entry.get("sys", {})
+
+            item.append({
+                "timestamp": _to_iso_utc(entry["dt"]),
+                "condition": {
+                    "code": weather_item["id"],
+                    "main": weather_item["main"],
+                    "description": weather_item["description"],
+                    "icon": weather_item["icon"]
+                },
+                "temperature": {
+                    "current": main["temp"],
+                    "feels_like": main["feels_like"],
+                    "min": main["temp_min"],
+                    "max": main["temp_max"]
+                },
+                "atmosphere": {
+                    "humidity": main["humidity"],
+                    "pressure": main["pressure"],
+                    "visibility": entry.get("visibility", None),
+                    "rain_mm": rain_mm,
+                    "snow_mm": snow_mm
+                },
+                "wind": {
+                    "speed": wind.get("speed", None),
+                    "direction": wind.get("deg", None)
+                },
+                "precipitation_probability": entry.get("pop", 0),
+                "precipitation_mm": rain_mm + snow_mm,
+                "sun": {
+                    "sunrise": _to_iso_utc(
+                        sys_data["sunrise"]
+                    ) if "sunrise" in sys_data else None,
+                    "sunset": _to_iso_utc(
+                        sys_data["sunset"]
+                    ) if "sunset" in sys_data else None
+                },
+                "source": {
+                    "provider": "OpenWeatherMap",
+                    "cached": cached,
+                }
+            })
+
+    except (KeyError, IndexError, TypeError):
+        raise ProviderBadResponse("Unexpected payload from weather provider") from None
