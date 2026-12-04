@@ -81,6 +81,25 @@ def normalize_current_weather(raw: dict, city, *, cached: bool = False) -> dict:
 
 
 def normalize_forecast(raw: dict, city, *, cached: bool = False) -> dict:
+    """Normalize an OpenWeatherMap forecast response.
+
+    Args:
+        raw: Provider payload containing the forecast city and time-series list.
+        city: City model used to populate the response's city details.
+        cached: Whether the provider payload came from cache.
+
+    Raises:
+        ProviderBadResponse: If required fields are missing or malformed, or
+            if the payload does not contain a valid timezone offset.
+
+    Returns:
+        A normalized dictionary containing city details, forecast items, and
+        source metadata. Measurements remain in metric units for conversion
+        when the API response is serialized.
+
+        Each forecast item includes its UTC timestamp, conditions,
+        temperature, atmosphere, wind, precipitation, and sun information.
+    """
     try:
         raw_city = raw["city"]
         timezone_offset = raw_city.get("timezone", raw.get("timezone", 0))
