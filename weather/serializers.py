@@ -94,12 +94,7 @@ class CurrentWeatherSerializer(serializers.Serializer):
     units = serializers.DictField(read_only=True)
 
     def to_representation(self, instance):
-        """Convert measurements and attach the requested unit metadata.
-
-        Numeric temperatures and wind speeds are rounded to one decimal place;
-        missing values remain unchanged. The resulting ``units`` block reports
-        the selected system and labels for temperature and wind speed.
-        """
+        """Convert measurements and attach the requested unit metadata."""
         system = self.context.get("units") or UnitSystem.METRIC
         data = super().to_representation(instance)
 
