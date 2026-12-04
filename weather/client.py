@@ -1,3 +1,5 @@
+"""HTTP client for retrieving weather data from OpenWeatherMap."""
+
 import requests
 from functools import lru_cache
 from requests.adapters import HTTPAdapter
@@ -15,6 +17,13 @@ from .exceptions import (
 
 
 class OpenWeatherClient:
+    """Request weather data with consistent timeouts, retries, and errors.
+
+    The client requests metric data so the application can cache one canonical
+    representation and convert it for each API response. Use ``close()`` or
+    the context-manager interface when managing a client directly.
+    """
+
     DEFAULT_BASE_URL = "https://api.openweathermap.org/data/2.5"
 
     def __init__(
@@ -25,6 +34,18 @@ class OpenWeatherClient:
         max_retries: int = 3,
         backoff_factor: float = 0.5
     ) -> None:
+        """Create a client and its retry-enabled HTTP session.
+
+        Args:
+            api_key: OpenWeatherMap API key; must not be empty.
+            base_url: Provider API root, useful to override in tests.
+            timeout: Maximum seconds to wait for an individual HTTP request.
+            max_retries: Maximum retry attempts for eligible server errors.
+            backoff_factor: Exponential backoff factor between retry attempts.
+
+        Raises:
+            ProviderAuthError: If ``api_key`` is empty.
+        """
         if not api_key:
             raise ProviderAuthError("OpenWeather API key is missing.")
 
@@ -41,6 +62,15 @@ class OpenWeatherClient:
         max_retries: int,
         backoff_factor: float
     ) -> requests.Session:
+        """Build a session configured to retry transient server errors.
+
+        Args:
+            max_retries: Maximum number of retry attempts.
+            backoff_factor: Delay scaling factor used by urllib3 retries.
+
+        Returns:
+            A configured requests session with HTTP and HTTPS adapters.
+        """
         session = requests.Session()
         retry = Retry(
             total=max_retries,
@@ -55,6 +85,23 @@ class OpenWeatherClient:
         return session
 
     def _get(self, endpoint: str, lat: float, lon: float) -> dict:
+        """Fetch and decode a provider endpoint for the given coordinates.
+
+        Args:
+            endpoint: API endpoint path relative to the configured base URL.
+            lat: Latitude of the requested location.
+            lon: Longitude of the requested location.
+
+        Returns:
+            The provider's decoded JSON object.
+
+        Raises:
+            ProviderTimeout: If the request times out.
+            ProviderUnavailable: For network failures or provider server errors.
+            ProviderAuthError: If the API key is rejected.
+            ProviderRateLimited: If the provider returns HTTP 429.
+            ProviderBadResponse: For other unsuccessful or invalid responses.
+        """
         url = f"{self.base_url}/{endpoint.lstrip('/')}"
         params = {
             "lat": lat,
@@ -97,27 +144,55 @@ class OpenWeatherClient:
         return data
 
     def get_current_weather(self, lat: float, lon: float) -> dict:
+        """Return the provider's current-weather payload for coordinates.
+
+        Args:
+            lat: Latitude of the requested location.
+            lon: Longitude of the requested location.
+
+        Returns:
+            The raw current-weather JSON payload in metric units.
+        """
         return self._get("weather", lat=lat, lon=lon)
 
     def get_forecast(self, lat: float, lon: float) -> dict:
+        """Return the provider's forecast payload for coordinates.
+
+        Args:
+            lat: Latitude of the requested location.
+            lon: Longitude of the requested location.
+
+        Returns:
+            The raw forecast JSON payload in metric units.
+        """
         return self._get("forecast", lat=lat, lon=lon)
 
     def close(self) -> None:
+        """Close the underlying HTTP session and release its connections."""
         self.session.close()
 
     def __enter__(self) -> "OpenWeatherClient":
+        """Return this client for use in a ``with`` statement."""
         return self
 
     def __exit__(self, exc_type, exc, tb) -> None:
+        """Close the HTTP session when leaving a ``with`` statement."""
         self.close()
 
 
 @lru_cache(maxsize=1)
 def get_weather_client() -> OpenWeatherClient:
-    """Return the shared OpenWeatherMap client, creating it on first use.
+    """Return the process-wide cached OpenWeatherMap client.
 
-    The client is created once per process, so its ``requests.Session`` can
-    reuse connections. Do not call this at import time.
+    The client is initialized lazily from Django settings and reused so its
+    ``requests.Session`` can keep connections alive. The one-entry cache means
+    configuration changes require clearing this function's cache.
+
+    Returns:
+        The shared client configured with ``OPENWEATHER_API_KEY``.
+
+    Raises:
+        ProviderAuthError: If the configured API key is missing.
     """
 
     return OpenWeatherClient(api_key=settings.OPENWEATHER_API_KEY)
