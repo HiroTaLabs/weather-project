@@ -76,7 +76,7 @@ def normalize_current_weather(raw: dict, city, *, cached: bool = False) -> dict:
                 "cached": cached,
             }
         }
-    except (KeyError, IndexError, TypeError):
+    except (KeyError, IndexError, TypeError, ValueError):
         raise ProviderBadResponse("Unexpected payload from weather provider") from None
 
 
@@ -87,7 +87,7 @@ def normalize_forecast(raw: dict, city, *, cached: bool = False) -> dict:
         if timezone_offset is None:
             raise KeyError("Missing timezone offset in forecast payload")
 
-        item = []
+        items = []
         for entry in raw["list"]:
             weather_item = entry["weather"][0]
             main = entry["main"]
@@ -96,7 +96,7 @@ def normalize_forecast(raw: dict, city, *, cached: bool = False) -> dict:
             snow_mm = entry.get("snow", {}).get("3h", 0.0) or 0.0
             sys_data = entry.get("sys", {})
 
-            item.append({
+            items.append({
                 "timestamp": _to_iso_utc(entry["dt"]),
                 "condition": {
                     "code": weather_item["id"],
@@ -130,12 +130,23 @@ def normalize_forecast(raw: dict, city, *, cached: bool = False) -> dict:
                     "sunset": _to_iso_utc(
                         sys_data["sunset"]
                     ) if "sunset" in sys_data else None
-                },
-                "source": {
-                    "provider": "OpenWeatherMap",
-                    "cached": cached,
                 }
             })
+        return {
+            "city": {
+                "id": city.id,
+                "name": city.name,
+                "country": city.country,
+                "timezone_offset": timezone_offset
+            },
+            "item": items,
+            "source": {
+                "provider": "OpenWeatherMap",
+                "cached": cached,
+            }
+        }
 
-    except (KeyError, IndexError, TypeError):
-        raise ProviderBadResponse("Unexpected payload from weather provider") from None
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise ProviderBadResponse(
+            "Unexpected forecast payload from weather provider"
+        ) from None
