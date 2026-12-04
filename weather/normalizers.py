@@ -114,15 +114,15 @@ def normalize_forecast(raw: dict, city, *, cached: bool = False) -> dict:
                     "humidity": main["humidity"],
                     "pressure": main["pressure"],
                     "visibility": entry.get("visibility", None),
-                    "rain_mm": rain_mm,
-                    "snow_mm": snow_mm
+                    "rain_mm": round(rain_mm, 2),
+                    "snow_mm": round(snow_mm, 2)
                 },
                 "wind": {
                     "speed": wind.get("speed", None),
                     "direction": wind.get("deg", None)
                 },
-                "precipitation_probability": entry.get("pop", 0),
-                "precipitation_mm": rain_mm + snow_mm,
+                "precipitation_probability": entry.get("pop", 0.0),
+                "precipitation_mm": round(rain_mm + snow_mm, 2),
                 "sun": {
                     "sunrise": _to_iso_utc(
                         sys_data["sunrise"]
