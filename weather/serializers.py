@@ -47,6 +47,14 @@ def _convert_wind(wind, system):
     return converted
 
 
+def _units_block(system):
+    """Build the ``units`` block that tells the client how to read the numbers."""
+    return {
+        "system": system,
+        **UNIT_LABELS[system],
+    }
+
+
 class WeatherQuerySerializer(serializers.Serializer):
     """Validate a current-weather request's city and preferred unit system.
 
@@ -104,8 +112,5 @@ class CurrentWeatherSerializer(serializers.Serializer):
 
         data["temperature"] = temp_data
         data["wind"] = wind_data
-        data["units"] = {
-            "system": system,
-            **UNIT_LABELS[system],
-        }
+        data["units"] = _units_block(system)
         return data
