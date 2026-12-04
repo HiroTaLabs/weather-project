@@ -107,3 +107,34 @@ class CurrentWeatherSerializer(serializers.Serializer):
         data["wind"] = _convert_wind(data.get("wind", {}), system)
         data["units"] = _units_block(system)
         return data
+
+
+class ForecastWeatherSerializer(serializers.Serializer):
+    """Serialize a normalized forecast for the API response.
+
+    The input data is expected to contain ``city``, ``items`` (a list of
+    forecast entries), and ``source``, all in metric units. Each entry's
+    temperatures and wind speed are converted according to the ``units`` value
+    in the serializer context. A single ``units`` block describes the whole
+    response.
+    """
+
+    city = serializers.DictField()
+    items = serializers.ListField(child=serializers.DictField())
+    source = serializers.DictField()
+    units = serializers.DictField(read_only=True)
+
+    def to_representation(self, instance):
+        """Convert every forecast entry and attach the requested unit metadata."""
+        system = self.context.get("units") or UnitSystem.METRIC
+        data = super().to_representation(instance)
+
+        data["items"] = [{
+            **entry,
+            "temperature": _convert_temperatures(entry.get("temperature", {}), system),
+            "wind": _convert_wind(entry.get("wind", {}), system),
+        } for entry in data.get("items", [])]
+
+        data["units"] = _units_block(system)
+
+        return data
