@@ -13,6 +13,22 @@ def _round_if_number(value):
     return round(value, 1) if isinstance(value, (int, float)) else value
 
 
+def _convert_temperatures(temperatures, system):
+    """Convert every metric temperature in a mapping to the given unit system.
+
+    Args:
+        temperatures: Mapping of names to Celsius values (values may be None).
+        system: The target ``UnitSystem``.
+
+    Returns:
+        A new dictionary with converted values rounded to one decimal place.
+    """
+    return {
+        key: _round_if_number(convert_temperature(value, system))
+        for key, value in temperatures.items()
+    }
+
+
 class WeatherQuerySerializer(serializers.Serializer):
     """Validate a current-weather request's city and preferred unit system.
 
@@ -64,12 +80,7 @@ class CurrentWeatherSerializer(serializers.Serializer):
         system = self.context.get("units", UnitSystem.METRIC)
         data = super().to_representation(instance)
 
-        temp_data = {}
-        for key, value in data.get("temperature", {}).items():
-            converted = convert_temperature(value, system)
-            temp_data[key] = (
-                _round_if_number(converted)
-            )
+        temp_data = _convert_temperatures(data.get("temperature", {}), system)
 
         wind_data = dict(data.get("wind", {}))
         if "speed" in wind_data:
