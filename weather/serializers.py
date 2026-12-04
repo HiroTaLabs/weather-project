@@ -1,3 +1,5 @@
+"""Request validation and response serialization for weather endpoints."""
+
 from rest_framework import serializers
 
 from locations.models import City
@@ -6,7 +8,11 @@ from .units import UnitSystem, UNIT_LABELS, convert_temperature, convert_wind_sp
 
 
 class WeatherQuerySerializer(serializers.Serializer):
-    """Validate the query parameters of a weather request."""
+    """Validate a current-weather request's city and preferred unit system.
+
+    ``city`` is a required database primary key. ``units`` may be ``metric``
+    or ``imperial`` and defaults to metric when omitted.
+    """
 
     city = serializers.PrimaryKeyRelatedField(queryset=City.objects.all())
     units = serializers.ChoiceField(
@@ -17,7 +23,7 @@ class WeatherQuerySerializer(serializers.Serializer):
 
 
 class WeatherCitySerializer(serializers.Serializer):
-    """City block of the weather response."""
+    """Serialize the public identity fields for a city in a weather response."""
 
     id = serializers.IntegerField()
     name = serializers.CharField()
@@ -25,7 +31,13 @@ class WeatherCitySerializer(serializers.Serializer):
 
 
 class CurrentWeatherSerializer(serializers.Serializer):
-    """Current weather block of the weather response."""
+    """Serialize normalized current weather for the API response.
+
+    The input data is expected to contain city, timestamp, condition,
+    temperature, atmosphere, wind, sun, and source sections. ``to_representation``
+    converts temperature and wind speed according to the ``units`` value in the
+    serializer context and includes matching labels in the response.
+    """
 
     city = serializers.DictField()
     observed_at = serializers.CharField()
@@ -37,7 +49,12 @@ class CurrentWeatherSerializer(serializers.Serializer):
     source = serializers.DictField()
 
     def to_representation(self, instance):
-        """Convert units, round values, and add the unit labels"""
+        """Convert measurements and attach the requested unit metadata.
+
+        Numeric temperatures and wind speeds are rounded to one decimal place;
+        missing values remain unchanged. The resulting ``units`` block reports
+        the selected system and labels for temperature and wind speed.
+        """
         system = self.context.get("units", UnitSystem.METRIC)
         data = super().to_representation(instance)
 
