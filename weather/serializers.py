@@ -29,6 +29,24 @@ def _convert_temperatures(temperatures, system):
     }
 
 
+def _convert_wind(wind, system):
+    """Return a copy of a wind block with ``speed`` in the given unit system.
+
+    Args:
+        wind: Mapping that may contain a metric ``speed`` in meters per second.
+        system: The target ``UnitSystem``.
+
+    Returns:
+        A new dictionary; other keys (such as ``direction``) are unchanged.
+    """
+    converted = dict(wind)
+    if "speed" in converted:
+        converted["speed"] = _round_if_number(
+            convert_wind_speed(converted["speed"], system)
+        )
+    return converted
+
+
 class WeatherQuerySerializer(serializers.Serializer):
     """Validate a current-weather request's city and preferred unit system.
 
@@ -82,14 +100,7 @@ class CurrentWeatherSerializer(serializers.Serializer):
 
         temp_data = _convert_temperatures(data.get("temperature", {}), system)
 
-        wind_data = dict(data.get("wind", {}))
-        if "speed" in wind_data:
-            converted_speed = convert_wind_speed(wind_data["speed"], system)
-            wind_data["speed"] = (
-                round(converted_speed, 1)
-                if isinstance(converted_speed, (int, float))
-                else converted_speed
-            )
+        wind_data = _convert_wind(data.get("wind", {}), system)
 
         data["temperature"] = temp_data
         data["wind"] = wind_data
