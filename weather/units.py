@@ -7,6 +7,7 @@ happens only when a response is built, so one cached copy serves every user.
 
 from django.db import models
 
+# Exact conversion factor used to convert meters per second to miles per hour.
 MS_TO_MPH = 2.2369362920544
 
 
@@ -17,6 +18,7 @@ class UnitSystem(models.TextChoices):
     IMPERIAL = "imperial", "Imperial (°F, mph)"
 
 
+# Display labels included in API responses for each supported unit system.
 UNIT_LABELS = {
     UnitSystem.METRIC: {
         "temperature": "°C",
@@ -40,14 +42,32 @@ def ms_to_mph(meters_per_second: float) -> float:
 
 
 def convert_temperature(celsius, system):
-    """Return a metric temperature in the requested unit system (None stays None)."""
+    """Convert Celsius to the requested system, preserving ``None`` values.
+
+    Args:
+        celsius: Temperature in degrees Celsius, or ``None`` if unavailable.
+        system: A ``UnitSystem`` value specifying the response system.
+
+    Returns:
+        The temperature in Celsius for metric, Fahrenheit for imperial, or
+        ``None`` when the input is unavailable.
+    """
     if celsius is None or system != UnitSystem.IMPERIAL:
         return celsius
     return celsius_to_fahrenheit(celsius)
 
 
 def convert_wind_speed(meters_per_second, system):
-    """Return a metric wind speed in the requested unit system (None stays None)."""
+    """Convert meters per second to the requested system, preserving ``None``.
+
+    Args:
+        meters_per_second: Wind speed in m/s, or ``None`` if unavailable.
+        system: A ``UnitSystem`` value specifying the response system.
+
+    Returns:
+        Wind speed in m/s for metric, mph for imperial, or ``None`` when the
+        input is unavailable.
+    """
     if meters_per_second is None or system == UnitSystem.METRIC:
         return meters_per_second
     return ms_to_mph(meters_per_second)
