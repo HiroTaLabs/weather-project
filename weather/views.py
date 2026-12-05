@@ -68,10 +68,19 @@ class CurrentWeatherView(APIView):
 
 
 class ForecastWeatherView(APIView):
+    """Return the forecast for a city from our own city list.
+
+    Query parameters:
+        city: Required id of a city in the database.
+        units: Optional ``metric`` or ``imperial``. Defaults to the user's
+            profile preference, then metric.
+    """
 
     permission_classes = [AllowAny]
 
     def get(self, request):
+        """Validate the query, fetch normalized forecast, and build the response."""
+
         query = WeatherQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
 
