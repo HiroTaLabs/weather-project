@@ -1,0 +1,44 @@
+{
+    "coord": {
+        "lon": 51.389,
+        "lat": 35.6892
+    },
+    "weather": [
+        {
+            "id": 800,
+            "main": "Clear",
+            "description": "clear sky",
+            "icon": "01d"
+        }
+    ],
+    "base": "stations",
+    "main": {
+        "temp": 5.2,
+        "feels_like": 5.2,
+        "temp_min": 5.2,
+        "temp_max": 5.2,
+        "pressure": 1017,
+        "humidity": 64,
+        "sea_level": 1017,
+        "grnd_level": 820
+    },
+    "visibility": 7641,
+    "wind": {
+        "speed": 0.74,
+        "deg": 314,
+        "gust": 4.4
+    },
+    "clouds": {
+        "all": 1
+    },
+    "dt": 1796462993,
+    "sys": {
+        "country": "IR",
+        "sunrise": 1796441349,
+        "sunset": 1796476863
+    },
+    "timezone": 12600,
+    "id": 112931,
+    "name": "Tehran",
+    "cod": 200
+}
