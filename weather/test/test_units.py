@@ -1,7 +1,11 @@
 from django.test import SimpleTestCase
 
 from weather.units import (
+    UNIT_LABELS,
+    UnitSystem,
     celsius_to_fahrenheit,
+    convert_temperature,
+    convert_wind_speed,
     ms_to_mph,
 )
 
@@ -17,3 +21,8 @@ class UnitConversionTests(SimpleTestCase):
     def test_ms_to_mph(self):
         self.assertEqual(ms_to_mph(0), 0)
         self.assertAlmostEqual(ms_to_mph(10), 22.3693629, places=5)
+
+    def test_convert_temperature_metric_and_imperial(self):
+        self.assertEqual(convert_temperature(20, UnitSystem.METRIC), 20)
+        self.assertEqual(convert_temperature(20, UnitSystem.IMPERIAL), 68)
+        self.assertEqual(convert_temperature(100, UnitSystem.IMPERIAL), 212)
