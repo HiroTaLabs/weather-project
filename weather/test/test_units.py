@@ -51,3 +51,9 @@ class UnitConversionTests(SimpleTestCase):
                 self.assertIn(member, UNIT_LABELS)
                 self.assertIn("temperature", UNIT_LABELS[member])
                 self.assertIn("wind_speed", UNIT_LABELS[member])
+
+    def test_unit_system_has_exactly_supported_members(self):
+        self.assertEqual(
+            {member.value for member in UnitSystem},
+            {"metric", "imperial"},
+        )
