@@ -1,7 +1,7 @@
 from django.test import SimpleTestCase
 
 from weather.units import (
-    UNIT_LABELS,
+    # UNIT_LABELS,
     UnitSystem,
     celsius_to_fahrenheit,
     convert_temperature,
@@ -26,3 +26,17 @@ class UnitConversionTests(SimpleTestCase):
         self.assertEqual(convert_temperature(20, UnitSystem.METRIC), 20)
         self.assertEqual(convert_temperature(20, UnitSystem.IMPERIAL), 68)
         self.assertEqual(convert_temperature(100, UnitSystem.IMPERIAL), 212)
+
+    def test_convert_wind_speed_metric_and_imperial(self):
+        self.assertEqual(convert_wind_speed(10, UnitSystem.METRIC), 10)
+        self.assertAlmostEqual(
+            convert_wind_speed(10, UnitSystem.IMPERIAL),
+            22.3693629,
+            places=5
+        )
+
+    def test_none_values_remain_none(self):
+        for system in (UnitSystem.IMPERIAL, UnitSystem.METRIC):
+            with self.subTest(system=system):
+                self.assertIsNone(convert_temperature(None, system))
+                self.assertIsNone(convert_wind_speed(None, system))
