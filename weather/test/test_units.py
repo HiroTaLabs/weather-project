@@ -1,7 +1,7 @@
 from django.test import SimpleTestCase
 
 from weather.units import (
-    # UNIT_LABELS,
+    UNIT_LABELS,
     UnitSystem,
     celsius_to_fahrenheit,
     convert_temperature,
@@ -40,3 +40,14 @@ class UnitConversionTests(SimpleTestCase):
             with self.subTest(system=system):
                 self.assertIsNone(convert_temperature(None, system))
                 self.assertIsNone(convert_wind_speed(None, system))
+
+    def test_unit_system_members_and_labels(self):
+        self.assertEqual(
+            {member.value for member in UNIT_LABELS},
+            {"metric", "imperial"}
+        )
+        for member in UnitSystem:
+            with self.subTest(member=member):
+                self.assertIn(member, UNIT_LABELS)
+                self.assertIn("temperature", UNIT_LABELS[member])
+                self.assertIn("wind_speed", UNIT_LABELS[member])
