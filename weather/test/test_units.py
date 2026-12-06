@@ -70,3 +70,14 @@ class UnitConversionTests(SimpleTestCase):
             {member.value for member in UnitSystem},
             {"metric", "imperial"},
         )
+
+    def test_unit_labels_have_exact_values(self):
+        """Verify the public label mapping returned by the API serializer."""
+        self.assertEqual(
+            UNIT_LABELS[UnitSystem.METRIC],
+            {"temperature": "°C", "wind_speed": "m/s"},
+        )
+        self.assertEqual(
+            UNIT_LABELS[UnitSystem.IMPERIAL],
+            {"temperature": "°F", "wind_speed": "mph"},
+        )
