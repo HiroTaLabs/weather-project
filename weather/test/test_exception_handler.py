@@ -1,6 +1,7 @@
 from unittest.mock import patch
 from rest_framework import status
 from rest_framework.test import APISimpleTestCase
+from rest_framework.exceptions import ValidationError
 
 from weather.exceptions.api_exceptions import (
     ServiceUnavailable,
@@ -86,3 +87,20 @@ class ExceptionHandlerTests(APISimpleTestCase):
                     status.HTTP_503_SERVICE_UNAVAILABLE
                 )
                 self.assertEqual(response["Retry-After"], "60")
+
+    def test_provider_message_is_never_leaked_in_response(self):
+        secret_detail = "super-secret-upstream-detail-123"
+        response = custom_exception_handler(ProviderAuthError(secret_detail), {})
+        self.assertEqual(response.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertNotIn(secret_detail, str(response.data))
+        self.assertEqual(response.data["detail"], UpstreamServiceError.default_detail)
+
+    def test_validation_error_with_list_or_string_does_not_crash(self):
+        for exc in (
+            ValidationError(["invalid item"]),
+            ValidationError("invalid string")
+        ):
+            with self.subTest(exc=exc):
+                response = custom_exception_handler(exc, {})
+                self.assertIsNotNone(response)
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
