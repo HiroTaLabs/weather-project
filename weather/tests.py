@@ -1,11 +1,3 @@
-# weather/test/test_units.py
-# [ ] celsius_to_fahrenheit: 0 -> 32, 100 -> 212, -40 -> -40, negative and decimals.
-# [ ] ms_to_mph: 0 -> 0, 10 -> 22.37.
-# [ ] convert_temperature / convert_wind_speed: metric returns the same value.
-# [ ] Both converters keep None as None for both unit systems.
-# [ ] UnitSystem has exactly metric and imperial.
-# [ ] UNIT_LABELS has an entry for every UnitSystem member.
-
 # weather/test/test_exception_handler.py
 # [ ] Each provider error maps to its status: Timeout 504, Unavailable 503,
 #     RateLimited 503, Auth 502, BadResponse 502, unknown subclass 502.
