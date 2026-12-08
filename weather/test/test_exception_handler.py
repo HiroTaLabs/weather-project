@@ -1,7 +1,6 @@
 from unittest.mock import patch
-from rest_framework.test import APISimpleTestCase
-
 from rest_framework import status
+from rest_framework.test import APISimpleTestCase
 
 from weather.exceptions.api_exceptions import (
     ServiceUnavailable,
@@ -77,3 +76,13 @@ class ExceptionHandlerTests(APISimpleTestCase):
                 self.assertEqual(response.data["status_code"], expected_status)
                 self.assertIn("status_code", response.data)
                 self.assertIn("detail", response.data)
+
+    def test_service_unavailable_sets_retry_after_header(self):
+        for exc in (ProviderUnavailable("err"), ProviderRateLimited("limit")):
+            with self.subTest(exc=type(exc).__name__):
+                response = custom_exception_handler(exc, {})
+                self.assertEqual(
+                    response.status_code,
+                    status.HTTP_503_SERVICE_UNAVAILABLE
+                )
+                self.assertEqual(response["Retry-After"], "60")
