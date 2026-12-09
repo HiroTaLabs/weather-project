@@ -147,6 +147,32 @@ class OpenWeatherClientTests(SimpleTestCase):
 
         client.close()
 
+    def test_session_retry_configuration(self):
+        client = OpenWeatherClient(
+            api_key="test-key",
+            max_retries=4,
+            backoff_factor=0.2,
+        )
+        adapter = client.session.get_adapter("https://api.openweathermap.org")
+        retry = adapter.max_retries
+
+        self.assertEqual(retry.total, 4)
+        self.assertEqual(tuple(sorted(retry.status_forcelist)), (500, 502, 503, 504))
+        self.assertIn("GET", retry.allowed_methods)
+        client.close()
+
+    def test_context_manager_and_repeated_close(self):
+        client = OpenWeatherClient(api_key="test-key")
+        with patch.object(client.session, "close") as mock_close:
+            with self.assertRaises(RuntimeError):
+                with client:
+                    raise RuntimeError("boom inside context")
+            self.assertEqual(mock_close.call_count, 1)
+
+            client.close()
+            client.close()
+            self.assertEqual(mock_close.call_count, 3)
+
 
 def requests_timeout_error():
     import requests
