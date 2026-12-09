@@ -43,3 +43,40 @@ class OpenWeatherClientTests(SimpleTestCase):
         )
         self.assertEqual(client.base_url, "https://example.com/api/v2")
         client.close()
+
+    def test_current_and_forecast_call_expected_endpoints_and_params(self):
+        client = OpenWeatherClient(api_key="test-key", timeout=7.5)
+        mock_get = MagicMock(return_value=_mock_response(200, {"ok": True}))
+
+        with patch.object(client.session, "get", mock_get):
+            res_current = client.get_current_weather(lat=35.6892, lon=51.3890)
+            self.assertEqual(res_current, {"ok": True})
+            args, kwargs = mock_get.call_args
+            self.assertEqual(args[0], f"{client.base_url}/weather")
+            self.assertEqual(
+                kwargs["params"],
+                {
+                    "lat": 35.6892,
+                    "lon": 51.3890,
+                    "units": "metric",
+                    "appid": "test-key",
+                },
+            )
+            self.assertEqual(kwargs["timeout"], 7.5)
+
+            res_forecast = client.get_forecast(lat=52.2297, lon=21.0122)
+            self.assertEqual(res_forecast, {"ok": True})
+            args, kwargs = mock_get.call_args
+            self.assertEqual(args[0], f"{client.base_url}/forecast")
+            self.assertEqual(
+                kwargs["params"],
+                {
+                    "lat": 52.2297,
+                    "lon": 21.0122,
+                    "units": "metric",
+                    "appid": "test-key",
+                },
+            )
+            self.assertEqual(kwargs["timeout"], 7.5)
+
+        client.close()
