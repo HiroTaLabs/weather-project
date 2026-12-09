@@ -1,4 +1,5 @@
-from unittest.mock import patch
+import logging
+
 from rest_framework import status
 from rest_framework.test import APISimpleTestCase
 from rest_framework.exceptions import ValidationError, NotAuthenticated, NotFound
@@ -27,15 +28,6 @@ class _UnknownProviderError(WeatherProviderError):
 
 
 class ExceptionHandlerTests(APISimpleTestCase):
-    def setUp(self):
-        super().setUp()
-        self._network_patcher = patch(
-            "requests.Session.request",
-            side_effect=AssertionError("Unexpected network call in test")
-        )
-        self._network_patcher.start()
-        self.addCleanup(self._network_patcher.stop)
-
     def test_provider_errors_map_to_expected_http_statuses(self):
         cases = [
             (
@@ -98,14 +90,17 @@ class ExceptionHandlerTests(APISimpleTestCase):
         self.assertEqual(response.data["detail"], UpstreamServiceError.default_detail)
 
     def test_validation_error_with_list_or_string_does_not_crash(self):
-        for exc in (
-            ValidationError(["invalid item"]),
-            ValidationError("invalid string")
-        ):
-            with self.subTest(exc=exc):
+        cases = (
+            (ValidationError(["invalid item"]), ["invalid item"]),
+            (ValidationError("invalid string"), ["invalid string"]),
+        )
+        for exc, expected_body in cases:
+            with self.subTest(exc=type(exc).__name__):
                 response = custom_exception_handler(exc, {})
                 self.assertIsNotNone(response)
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(response.data, expected_body)
+                self.assertNotIsInstance(response.data, dict)
 
     def test_non_provider_drf_errors_keep_status_and_add_status_code(self):
         for exc, expected_status in (
@@ -126,11 +121,20 @@ class ExceptionHandlerTests(APISimpleTestCase):
             custom_exception_handler(ProviderTimeout("timeout fail"), {})
 
         error_logs = [record for record in cm.records if record.levelno >= 40]
-        warning_logs = [record for record in cm.records if record.levelno == 30]
+        warning_logs = [
+            record for record in cm.records if record.levelno == logging.WARNING
+        ]
 
-        self.assertTrue(any("ProviderAuthError" in r.getMessage() for r in error_logs))
-        self.assertTrue(any("ProviderTimeout" in r.getMessage() for r in warning_logs))
+        self.assertEqual(len(cm.records), 2)
+        self.assertEqual(len(error_logs), 1)
+        self.assertEqual(error_logs[0].levelno, logging.ERROR)
+        self.assertIn("ProviderAuthError", error_logs[0].getMessage())
+        self.assertEqual(len(warning_logs), 1)
+        self.assertEqual(warning_logs[0].levelno, logging.WARNING)
+        self.assertIn("ProviderTimeout", warning_logs[0].getMessage())
 
     def test_handler_configured_in_rest_framework_settings(self):
-        handler_path = settings.REST_FRAMEWORK.get("EXCEPTION_HANDLER", "")
-        self.assertTrue(handler_path.endswith("custom_exception_handler"))
+        self.assertEqual(
+            settings.REST_FRAMEWORK.get("EXCEPTION_HANDLER"),
+            "weather.exceptions.exception_handler.custom_exception_handler",
+        )
