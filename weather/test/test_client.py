@@ -5,6 +5,9 @@ from django.test import SimpleTestCase
 from weather.client import OpenWeatherClient, get_weather_client
 from weather.exceptions import (
     ProviderAuthError,
+    ProviderBadResponse,
+    ProviderRateLimited,
+    ProviderUnavailable,
 )
 
 
@@ -78,5 +81,34 @@ class OpenWeatherClientTests(SimpleTestCase):
                 },
             )
             self.assertEqual(kwargs["timeout"], 7.5)
+
+        client.close()
+
+    def test_status_code_mapping_and_no_secret_leak(self):
+        secret_key = "TOP-SECRET-KEY-999"
+        client = OpenWeatherClient(api_key=secret_key)
+
+        cases = [
+            (401, ProviderAuthError),
+            (403, ProviderAuthError),
+            (429, ProviderRateLimited),
+            (400, ProviderBadResponse),
+            (404, ProviderBadResponse),
+            (500, ProviderUnavailable),
+            (502, ProviderUnavailable),
+            (503, ProviderUnavailable),
+            (504, ProviderUnavailable),
+            (418, ProviderBadResponse),
+        ]
+
+        for status_code, expected_exc in cases:
+            with self.subTest(status_code=status_code):
+                mock_get = MagicMock(return_value=_mock_response(status_code, {}))
+                with patch.object(client.session, "get", mock_get):
+                    with self.assertRaises(expected_exc) as ctx:
+                        client.get_current_weather(lat=10.0, lon=20.0)
+                msg = str(ctx.exception)
+                self.assertNotIn(secret_key, msg)
+                self.assertNotIn("api.openweathermap.org", msg)
 
         client.close()
