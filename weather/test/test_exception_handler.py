@@ -1,7 +1,9 @@
 from unittest.mock import patch
 from rest_framework import status
 from rest_framework.test import APISimpleTestCase
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import ValidationError, NotAuthenticated, NotFound
+
+from django.conf import settings
 
 from weather.exceptions.api_exceptions import (
     ServiceUnavailable,
@@ -104,3 +106,31 @@ class ExceptionHandlerTests(APISimpleTestCase):
                 response = custom_exception_handler(exc, {})
                 self.assertIsNotNone(response)
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_non_provider_drf_errors_keep_status_and_add_status_code(self):
+        for exc, expected_status in (
+            (NotFound("missing"), status.HTTP_404_NOT_FOUND),
+            (NotAuthenticated("login required"), status.HTTP_401_UNAUTHORIZED)
+        ):
+            with self.subTest(exc=type(exc).__name__):
+                response = custom_exception_handler(exc, {})
+                self.assertEqual(response.status_code, expected_status)
+                self.assertEqual(response.data["status_code"], expected_status)
+
+    def test_logging_levels_for_provider_errors(self):
+        with self.assertLogs(
+            "weather.exceptions.exception_handler",
+            level="WARNING",
+        ) as cm:
+            custom_exception_handler(ProviderAuthError("auth fail"), {})
+            custom_exception_handler(ProviderTimeout("timeout fail"), {})
+
+        error_logs = [record for record in cm.records if record.levelno >= 40]
+        warning_logs = [record for record in cm.records if record.levelno == 30]
+
+        self.assertTrue(any("ProviderAuthError" in r.getMessage() for r in error_logs))
+        self.assertTrue(any("ProviderTimeout" in r.getMessage() for r in warning_logs))
+
+    def test_handler_configured_in_rest_framework_settings(self):
+        handler_path = settings.REST_FRAMEWORK.get("EXCEPTION_HANDLER", "")
+        self.assertTrue(handler_path.endswith("custom_exception_handler"))
