@@ -7,6 +7,7 @@ from weather.exceptions import (
     ProviderAuthError,
     ProviderBadResponse,
     ProviderRateLimited,
+    ProviderTimeout,
     ProviderUnavailable,
 )
 
@@ -27,7 +28,7 @@ class OpenWeatherClientTests(SimpleTestCase):
         get_weather_client.cache_clear()
         self._network_patcher = patch(
             "requests.Session.request",
-            side_effect=AssertionError("Unexpected network call in test")
+            side_effect=AssertionError("Unexpected network call in test"),
         )
         self._network_patcher.start()
         self.addCleanup(self._network_patcher.stop)
@@ -112,3 +113,32 @@ class OpenWeatherClientTests(SimpleTestCase):
                 self.assertNotIn("api.openweathermap.org", msg)
 
         client.close()
+
+    def test_network_exceptions_map_without_cause_or_secret(self):
+        secret_key = "SUPER-SECRET-TOKEN"
+        client = OpenWeatherClient(api_key=secret_key)
+
+        for side_effect, expected_exc in (
+            (requests_timeout_error(), ProviderTimeout),
+            (requests_connection_error(), ProviderUnavailable),
+        ):
+            with self.subTest(expected_exc=expected_exc.__name__):
+                mock_get = MagicMock(side_effect=side_effect)
+                with patch.object(client.session, "get", mock_get):
+                    with self.assertRaises(expected_exc) as ctx:
+                        client.get_current_weather(lat=35.0, lon=51.0)
+                self.assertIsNone(ctx.exception.__cause__)
+                self.assertNotIn(secret_key, str(ctx.exception))
+                self.assertNotIn("api.openweathermap.org", str(ctx.exception))
+
+        client.close()
+
+
+def requests_timeout_error():
+    import requests
+    return requests.Timeout("timed out")
+
+
+def requests_connection_error():
+    import requests
+    return requests.ConnectionError("connection failed")
