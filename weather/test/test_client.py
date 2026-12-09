@@ -1,6 +1,6 @@
 from unittest.mock import MagicMock, patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 
 from weather.client import OpenWeatherClient, get_weather_client
 from weather.exceptions import (
@@ -172,6 +172,30 @@ class OpenWeatherClientTests(SimpleTestCase):
             client.close()
             client.close()
             self.assertEqual(mock_close.call_count, 3)
+
+    @override_settings(OPENWEATHER_API_KEY="cached-key")
+    def test_get_weather_client_caching_and_clear(self):
+        first = get_weather_client()
+        second = get_weather_client()
+        self.assertIs(first, second)
+
+        get_weather_client.cache_clear()
+        third = get_weather_client()
+        self.assertIsNot(first, third)
+        first.close()
+        third.close()
+
+    @override_settings(OPENWEATHER_API_KEY="")
+    def test_missing_api_key_in_settings_raises_auth_error_without_caching_failure(
+        self
+    ):
+        with self.assertRaises(ProviderAuthError):
+            get_weather_client()
+
+        with override_settings(OPENWEATHER_API_KEY="recovered-key"):
+            client = get_weather_client()
+            self.assertEqual(client.api_key, "recovered-key")
+            client.close()
 
 
 def requests_timeout_error():
