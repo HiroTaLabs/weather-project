@@ -1,5 +1,7 @@
 from unittest.mock import MagicMock, patch
 
+import requests
+
 from django.test import SimpleTestCase, override_settings
 
 from weather.client import OpenWeatherClient, get_weather_client
@@ -45,11 +47,12 @@ class OpenWeatherClientTests(SimpleTestCase):
             api_key="secret-key",
             base_url="https://example.com/api/v2///",
         )
+        self.addCleanup(client.close)
         self.assertEqual(client.base_url, "https://example.com/api/v2")
-        client.close()
 
     def test_current_and_forecast_call_expected_endpoints_and_params(self):
         client = OpenWeatherClient(api_key="test-key", timeout=7.5)
+        self.addCleanup(client.close)
         mock_get = MagicMock(return_value=_mock_response(200, {"ok": True}))
 
         with patch.object(client.session, "get", mock_get):
@@ -83,11 +86,10 @@ class OpenWeatherClientTests(SimpleTestCase):
             )
             self.assertEqual(kwargs["timeout"], 7.5)
 
-        client.close()
-
     def test_status_code_mapping_and_no_secret_leak(self):
         secret_key = "TOP-SECRET-KEY-999"
         client = OpenWeatherClient(api_key=secret_key)
+        self.addCleanup(client.close)
 
         cases = [
             (401, ProviderAuthError),
@@ -112,15 +114,14 @@ class OpenWeatherClientTests(SimpleTestCase):
                 self.assertNotIn(secret_key, msg)
                 self.assertNotIn("api.openweathermap.org", msg)
 
-        client.close()
-
     def test_network_exceptions_map_without_cause_or_secret(self):
         secret_key = "SUPER-SECRET-TOKEN"
         client = OpenWeatherClient(api_key=secret_key)
+        self.addCleanup(client.close)
 
         for side_effect, expected_exc in (
-            (requests_timeout_error(), ProviderTimeout),
-            (requests_connection_error(), ProviderUnavailable),
+            (requests.Timeout("timed out"), ProviderTimeout),
+            (requests.ConnectionError("connection failed"), ProviderUnavailable),
         ):
             with self.subTest(expected_exc=expected_exc.__name__):
                 mock_get = MagicMock(side_effect=side_effect)
@@ -131,10 +132,9 @@ class OpenWeatherClientTests(SimpleTestCase):
                 self.assertNotIn(secret_key, str(ctx.exception))
                 self.assertNotIn("api.openweathermap.org", str(ctx.exception))
 
-        client.close()
-
     def test_invalid_json_and_non_dict_json_raise_bad_response(self):
         client = OpenWeatherClient(api_key="test-key")
+        self.addCleanup(client.close)
 
         for resp in (
             _mock_response(200, json_side_effect=ValueError("bad json")),
@@ -145,24 +145,23 @@ class OpenWeatherClientTests(SimpleTestCase):
                     with self.assertRaises(ProviderBadResponse):
                         client.get_current_weather(lat=35.0, lon=51.0)
 
-        client.close()
-
     def test_session_retry_configuration(self):
         client = OpenWeatherClient(
             api_key="test-key",
             max_retries=4,
             backoff_factor=0.2,
         )
+        self.addCleanup(client.close)
         adapter = client.session.get_adapter("https://api.openweathermap.org")
         retry = adapter.max_retries
 
         self.assertEqual(retry.total, 4)
         self.assertEqual(tuple(sorted(retry.status_forcelist)), (500, 502, 503, 504))
-        self.assertIn("GET", retry.allowed_methods)
-        client.close()
+        self.assertEqual(set(retry.allowed_methods), {"GET"})
 
     def test_context_manager_and_repeated_close(self):
         client = OpenWeatherClient(api_key="test-key")
+        self.addCleanup(client.close)
         with patch.object(client.session, "close") as mock_close:
             with self.assertRaises(RuntimeError):
                 with client:
@@ -176,14 +175,14 @@ class OpenWeatherClientTests(SimpleTestCase):
     @override_settings(OPENWEATHER_API_KEY="cached-key")
     def test_get_weather_client_caching_and_clear(self):
         first = get_weather_client()
+        self.addCleanup(first.close)
         second = get_weather_client()
         self.assertIs(first, second)
 
         get_weather_client.cache_clear()
         third = get_weather_client()
+        self.addCleanup(third.close)
         self.assertIsNot(first, third)
-        first.close()
-        third.close()
 
     @override_settings(OPENWEATHER_API_KEY="")
     def test_missing_api_key_in_settings_raises_auth_error_without_caching_failure(
@@ -194,15 +193,5 @@ class OpenWeatherClientTests(SimpleTestCase):
 
         with override_settings(OPENWEATHER_API_KEY="recovered-key"):
             client = get_weather_client()
+            self.addCleanup(client.close)
             self.assertEqual(client.api_key, "recovered-key")
-            client.close()
-
-
-def requests_timeout_error():
-    import requests
-    return requests.Timeout("timed out")
-
-
-def requests_connection_error():
-    import requests
-    return requests.ConnectionError("connection failed")
