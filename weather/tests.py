@@ -1,15 +1,3 @@
-# weather/test/test_exception_handler.py
-# [ ] Each provider error maps to its status: Timeout 504, Unavailable 503,
-#     RateLimited 503, Auth 502, BadResponse 502, unknown subclass 502.
-# [ ] 503 responses carry Retry-After: 60.
-# [ ] Body uses the generic message and never includes the provider's message
-#     (raise ProviderAuthError("secret") -> "secret" not in response).
-# [ ] Dict bodies get a status_code field.
-# [ ] [regression] ValidationError with a list or string body does not crash.
-# [ ] Non-provider DRF errors (404, 401) keep their status.
-# [ ] ProviderAuthError logs at ERROR, other provider errors at WARNING (assertLogs).
-# [ ] The handler is configured in REST_FRAMEWORK["EXCEPTION_HANDLER"].
-
 # weather/test/test_client.py   (HTTP mocked)
 # [ ] Empty api_key raises ProviderAuthError; trailing slash on base_url is stripped.
 # [ ] get_current_weather calls /weather and get_forecast calls /forecast with
