@@ -133,6 +133,20 @@ class OpenWeatherClientTests(SimpleTestCase):
 
         client.close()
 
+    def test_invalid_json_and_non_dict_json_raise_bad_response(self):
+        client = OpenWeatherClient(api_key="test-key")
+
+        for resp in (
+            _mock_response(200, json_side_effect=ValueError("bad json")),
+            _mock_response(200, json_data=["not", "a", "dict"]),
+        ):
+            with self.subTest(resp=resp):
+                with patch.object(client.session, "get", return_value=resp):
+                    with self.assertRaises(ProviderBadResponse):
+                        client.get_current_weather(lat=35.0, lon=51.0)
+
+        client.close()
+
 
 def requests_timeout_error():
     import requests
