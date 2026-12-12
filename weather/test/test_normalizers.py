@@ -20,3 +20,8 @@ def _make_city(city_id=18147, name="DB City Name", country="IR"):
 
 class NormalizerTests(NoNetworkMixin, SimpleTestCase):
     """Test provider-payload normalization without database or network access."""
+
+    def setUp(self):
+        super().setUp()
+        self.raw_current = _load_fixture("current_weather.json")
+        self.raw_current = _load_fixture("forecast.json")
