@@ -4,7 +4,9 @@ from types import SimpleNamespace
 from django.test import SimpleTestCase
 
 from .base import NoNetworkMixin
-
+from weather.normalizers import (
+    _to_iso_utc,
+)
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 
@@ -25,3 +27,8 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
         super().setUp()
         self.raw_current = _load_fixture("current_weather.json")
         self.raw_current = _load_fixture("forecast.json")
+
+    def test_to_iso_utc_epoch_zero(self):
+        self.assertEqual(_to_iso_utc(0), "1970-01-01T00:00:00Z")
+        self.assertTrue(_to_iso_utc(0).endswith("Z"))
+        self.assertNotIn("+00:00", _to_iso_utc(0))
