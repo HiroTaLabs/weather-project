@@ -14,6 +14,7 @@ from weather.exceptions import (
     ProviderTimeout,
     ProviderUnavailable,
 )
+from .base import NoNetworkMixin
 
 
 def _mock_response(status_code=200, json_data=None, json_side_effect=None):
@@ -36,7 +37,7 @@ def _mock_response(status_code=200, json_data=None, json_side_effect=None):
     return resp
 
 
-class OpenWeatherClientTests(SimpleTestCase):
+class OpenWeatherClientTests(NoNetworkMixin, SimpleTestCase):
     """Verify provider requests, error mapping, retries, and client lifecycle.
 
     These tests isolate the client from the network and avoid database access.
@@ -47,12 +48,6 @@ class OpenWeatherClientTests(SimpleTestCase):
         """Clear the cached client and prevent accidental real HTTP requests."""
         super().setUp()
         get_weather_client.cache_clear()
-        self._network_patcher = patch(
-            "requests.Session.request",
-            side_effect=AssertionError("Unexpected network call in test"),
-        )
-        self._network_patcher.start()
-        self.addCleanup(self._network_patcher.stop)
 
     def tearDown(self):
         """Clear the shared-client cache so settings cannot leak between tests."""
