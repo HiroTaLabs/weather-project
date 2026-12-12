@@ -1,21 +1,3 @@
-# weather/test/test_client.py   (HTTP mocked)
-# [ ] Empty api_key raises ProviderAuthError; trailing slash on base_url is stripped.
-# [ ] get_current_weather calls /weather and get_forecast calls /forecast with
-#     lat, lon, units=metric, appid, and the configured timeout.
-# [ ] A 200 JSON object is returned as a dict.
-# [ ] Status mapping (subTest): 401/403 Auth; 429 RateLimited; 400/404 BadResponse;
-#     500/502/503/504 Unavailable; an unexpected status (e.g. 418) BadResponse.
-# [ ] requests.Timeout -> ProviderTimeout; ConnectionError -> ProviderUnavailable.
-# [ ] Invalid JSON and a JSON list (not an object) -> ProviderBadResponse.
-# [ ] [regression] Exception messages never contain the API key or the URL, and the
-#     timeout/connection errors have no __cause__ (raised "from None").
-# [ ] Session retry config: total=max_retries, status_forcelist 500/502/503/504,
-#     GET only (inspect session.get_adapter(...).max_retries; no sleeping).
-# [ ] "with" closes the session, also when the body raises; close() can be repeated.
-# [ ] get_weather_client returns the same instance, and cache_clear gives a new one.
-# [ ] Missing/empty OPENWEATHER_API_KEY raises ProviderAuthError (not AttributeError)
-#     and the failure is not cached.
-
 # weather/test/test_normalizers.py   (real fixtures)
 # [ ] Current: full fixture -> exact expected dict (ISO "Z" timestamps, timezone_offset,
 #     sunrise/sunset, values still metric).
