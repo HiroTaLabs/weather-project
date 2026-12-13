@@ -1,0 +1,125 @@
+from django.test import TestCase
+
+from .base import NoNetworkMixin
+
+
+def _sample_current_payload() -> dict:
+    return {
+        "city": {
+            "id": 18147,
+            "name": "Tehran",
+            "country": "IR",
+            "timezone_offset": 12600,
+        },
+        "observed_at": "2026-12-05T08:21:13Z",
+        "condition": {
+            "code": 800,
+            "main": "Clear",
+            "description": "clear sky",
+            "icon": "01d",
+        },
+        "temperature": {
+            "current": 5.0,
+            "feels_like": 3.2,
+            "min": 1.5,
+            "max": 8.4,
+        },
+        "atmosphere": {
+            "humidity": 66,
+            "pressure": 1018,
+            "visibility": 1953,
+        },
+        "wind": {
+            "speed": 4.5,
+            "direction": 270,
+        },
+        "sun": {
+            "sunrise": "2026-12-05T03:29:02Z",
+            "sunset": "2026-12-05T13:20:55Z",
+        },
+        "source": {
+            "provider": "OpenWeatherMap",
+            "cached": False,
+        },
+    }
+
+
+def _sample_forecast_payload() -> dict:
+    return {
+        "city": {
+            "id": 18147,
+            "name": "Tehran",
+            "country": "IR",
+            "timezone_offset": 12600,
+            "sun": {
+                "sunrise": "2026-12-05T03:29:02Z",
+                "sunset": "2026-12-05T13:20:55Z",
+            },
+        },
+        "items": [
+            {
+                "timestamp": "2026-12-05T09:00:00Z",
+                "condition": {
+                    "code": 800,
+                    "main": "Clear",
+                    "description": "clear sky",
+                    "icon": "01d",
+                },
+                "temperature": {
+                    "current": 10.0,
+                    "feels_like": 9.0,
+                    "min": 8.0,
+                    "max": 12.0,
+                },
+                "atmosphere": {
+                    "humidity": 62,
+                    "pressure": 1017,
+                    "visibility": 8000,
+                    "rain_mm": 0.0,
+                    "snow_mm": 0.0,
+                },
+                "wind": {
+                    "speed": 2.0,
+                    "direction": 120,
+                },
+                "precipitation_probability": 0.1,
+                "precipitation_mm": 0.0,
+            },
+            {
+                "timestamp": "2026-12-05T12:00:00Z",
+                "condition": {
+                    "code": 500,
+                    "main": "Rain",
+                    "description": "light rain",
+                    "icon": "10d",
+                },
+                "temperature": {
+                    "current": 0.0,
+                    "feels_like": -1.5,
+                    "min": -2.0,
+                    "max": 2.5,
+                },
+                "atmosphere": {
+                    "humidity": 80,
+                    "pressure": 1015,
+                    "visibility": 5000,
+                    "rain_mm": 1.2,
+                    "snow_mm": 0.0,
+                },
+                "wind": {
+                    "speed": 6.0,
+                    "direction": 240,
+                },
+                "precipitation_probability": 0.75,
+                "precipitation_mm": 1.2,
+            },
+        ],
+        "source": {
+            "provider": "OpenWeatherMap",
+            "cached": False,
+        },
+    }
+
+
+class SerializerTests(NoNetworkMixin, TestCase):
+    pass
