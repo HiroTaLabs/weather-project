@@ -1,25 +1,3 @@
-# weather/test/test_normalizers.py   (real fixtures)
-# [ ] Current: full fixture -> exact expected dict (ISO "Z" timestamps, timezone_offset,
-#     sunrise/sunset, values still metric).
-# [ ] Current: city name comes from the database City, not from the provider.
-# [ ] Current: missing wind, visibility, sunrise, sunset -> None, no error.
-# [ ] Current: missing/empty weather, main, main.temp, dt, timezone (subTest) and wrong
-#     types -> ProviderBadResponse with a generic message.
-# [ ] cached flag is passed through to source.cached.
-# [ ] _to_iso_utc(0) == "1970-01-01T00:00:00Z" (ends with Z, no "+00:00").
-# [ ] Forecast: N raw entries -> N items, in order, with all expected keys.
-# [ ] Forecast: rain/snow missing or None -> 0.0; present -> rounded to 2 decimals;
-#     precipitation_mm is their sum; pop missing -> 0.0.
-# [ ] Forecast: empty list -> items == [] (valid).
-# [ ] [regression] Forecast: missing city.timezone -> ProviderBadResponse (no silent 0).
-# [ ] Forecast: sunrise/sunset only in city.sun (missing -> None); items have no "sun".
-# [ ] Forecast: missing city, list, or required entry fields -> ProviderBadResponse.
-
-# weather/test/test_services.py   (patch get_weather_client)
-# [ ] get_current_weather / get_forecast call the client with city.lat and city.lon
-#     and return the normalized result.
-# [ ] Provider exceptions propagate unchanged (the service does not swallow them).
-
 # weather/test/test_serializers.py
 # [ ] Query: valid city returns a City instance (not an id).
 # [ ] Query: missing, unknown, and non-numeric city -> error under "city".
@@ -53,16 +31,3 @@
 #     URL (502/503 with Retry-After/504), generic body, no key or provider text.
 # [ ] assertNumQueries: anonymous = 1 (the city). Record the exact number for an
 #     authenticated user and keep it as a guard.
-
-# weather/test/test_weather_flow.py   (end-to-end, HTTP mocked with the real fixtures)
-# [ ] Current: view -> service -> client -> normalizer -> serializer returns the
-#     expected JSON (golden test), for metric and imperial.
-# [ ] Forecast: same, including the item count and city.sun.
-# [ ] The outgoing request has the right path, lat/lon from the City, units=metric.
-# [ ] A provider 401, 429, 500, and a timeout each produce the mapped API status.
-
-# locations/test/test_city_list.py   (if not already covered)
-# [ ] Results are paginated (page_size 20) and ordered by name, id.
-# [ ] ?search=teh matches by name prefix, case-insensitive; no match -> empty results.
-# [ ] geoname_id is not in the output.
-# [ ] Anonymous access works; the list runs in 2 queries (count + page).
