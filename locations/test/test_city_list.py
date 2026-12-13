@@ -88,3 +88,24 @@ class CityListViewTests(TestCase):
             [item["name"] for item in payload["results"]],
             ["Tehran Central"],
         )
+
+    def test_search_without_matches_returns_empty_page(self):
+        """Return an empty result page when no city name has the requested prefix."""
+        response = self.client.get(self.url, {"search": "not-a-city"})
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["count"], 0)
+        self.assertEqual(payload["results"], [])
+
+    def test_geoname_id_is_not_exposed(self):
+        """Expose public city fields but omit the provider's geoname identifier."""
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        city_data = response.json()["results"][0]
+        self.assertEqual(
+            set(city_data),
+            {"id", "name", "country", "lat", "lon"},
+        )
+        self.assertNotIn("geoname_id", city_data)
