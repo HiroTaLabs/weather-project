@@ -6,6 +6,13 @@ from unittest.mock import Mock, patch
 from django.test import SimpleTestCase
 
 from weather import services
+from weather.exceptions import (
+    ProviderAuthError,
+    ProviderBadResponse,
+    ProviderRateLimited,
+    ProviderTimeout,
+    ProviderUnavailable,
+)
 
 
 class WeatherServiceTests(SimpleTestCase):
@@ -40,3 +47,48 @@ class WeatherServiceTests(SimpleTestCase):
             lon=self.city.lon,
         )
         normalize.assert_called_once_with({"kind": "current-raw"}, self.city)
+
+    def test_get_forecast_fetches_and_normalizes(self):
+        """Pass city coordinates and raw forecast data through the normalizer."""
+        expected = {"kind": "normalized-forecast"}
+        with patch(
+            "weather.services.normalize_forecast",
+            return_value=expected,
+        ) as normalize:
+            result = services.get_forecast(self.city)
+
+        self.assertIs(result, expected)
+        self.client_factory.assert_called_once_with()
+        self.client.get_forecast.assert_called_once_with(
+            lat=self.city.lat,
+            lon=self.city.lon,
+        )
+        normalize.assert_called_once_with({"kind": "forecast-raw"}, self.city)
+
+    def test_provider_errors_propagate_unchanged(self):
+        """Preserve provider exceptions instead of wrapping or swallowing them."""
+        error_types = (
+            ProviderAuthError,
+            ProviderBadResponse,
+            ProviderRateLimited,
+            ProviderTimeout,
+            ProviderUnavailable,
+        )
+
+        for service_method, client_method in (
+            (services.get_current_weather, self.client.get_current_weather),
+            (services.get_forecast, self.client.get_forecast),
+        ):
+            for error_type in error_types:
+                with self.subTest(
+                    service=service_method.__name__,
+                    error=error_type.__name__,
+                ):
+                    error = error_type("provider failure")
+                    client_method.side_effect = error
+
+                    with self.assertRaises(error_type) as raised:
+                        service_method(self.city)
+
+                    self.assertIs(raised.exception, error)
+                    client_method.side_effect = None
