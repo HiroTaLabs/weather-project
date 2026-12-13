@@ -244,3 +244,25 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
         empty_list_payload = {"city": {"timezone": 0}, "list": []}
         empty_res = normalize_forecast(empty_list_payload, city)
         self.assertEqual(empty_res["items"], [])
+
+    def test_forecast_missing_timezone_and_invalid_payloads_raise_bad_response(self):
+        city = _make_city()
+        bad_cases = [
+            ("missing_city_timezone", lambda d: d["city"].pop("timezone", None)),
+            ("missing_city", lambda d: d.pop("city", None)),
+            ("missing_list", lambda d: d.pop("list", None)),
+            ("missing_entry_dt", lambda d: d["list"][0].pop("dt", None)),
+            ("missing_entry_main", lambda d: d["list"][0].pop("main", None)),
+            ("empty_entry_weather", lambda d: d["list"][0].__setitem__("weather", [])),
+        ]
+
+        for label, mutate in bad_cases:
+            with self.subTest(case=label):
+                payload = copy.deepcopy(self.raw_forecast)
+                mutate(payload)
+                with self.assertRaises(ProviderBadResponse) as ctx:
+                    normalize_forecast(payload, city)
+                self.assertEqual(
+                    str(ctx.exception),
+                    "Unexpected forecast payload from weather provider",
+                )
