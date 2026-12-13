@@ -177,3 +177,70 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
                         "precipitation_mm",
                     },
                 )
+
+    def test_forecast_precipitation_and_missing_sun_and_empty_list(self):
+        city = _make_city()
+        base_payload = {
+            "city": {"timezone": 3600},
+            "list": [
+                {
+                    "dt": 1733386800,
+                    "weather": [{
+                        "id": 500,
+                        "main": "Rain",
+                        "description":
+                        "light rain",
+                        "icon": "10d"
+                    }],
+                    "main": {
+                        "temp": 12.0,
+                        "feels_like": 11.0,
+                        "temp_min": 11.0,
+                        "max": 13.0,
+                        "temp_max": 13.0,
+                        "humidity": 70,
+                        "pressure": 1012
+                    },
+                    "rain": {"3h": 1.236},
+                    "snow": {"3h": None},
+                    "pop": 0.6,
+                },
+                {
+                    "dt": 1733397600,
+                    "weather": [{
+                        "id": 800,
+                        "main": "Clear",
+                        "description": "clear sky",
+                        "icon": "01d"
+                    }],
+                    "main": {
+                        "temp": 14.0,
+                        "feels_like": 14.0,
+                        "temp_min": 13.0, "max": 15.0,
+                        "temp_max": 15.0,
+                        "humidity": 50,
+                        "pressure": 1016
+                    },
+                },
+            ],
+        }
+
+        res = normalize_forecast(base_payload, city)
+        self.assertIsNone(res["city"]["sun"]["sunrise"])
+        self.assertIsNone(res["city"]["sun"]["sunset"])
+
+        first_item = res["items"][0]
+        self.assertEqual(first_item["atmosphere"]["rain_mm"], 1.24)
+        self.assertEqual(first_item["atmosphere"]["snow_mm"], 0.0)
+        self.assertEqual(first_item["precipitation_probability"], 0.6)
+        self.assertEqual(first_item["precipitation_mm"], 1.24)
+
+        second_item = res["items"][1]
+        self.assertEqual(second_item["atmosphere"]["rain_mm"], 0.0)
+        self.assertEqual(second_item["atmosphere"]["snow_mm"], 0.0)
+        self.assertEqual(second_item["precipitation_probability"], 0.0)
+        self.assertEqual(second_item["precipitation_mm"], 0.0)
+
+        empty_list_payload = {"city": {"timezone": 0}, "list": []}
+        empty_res = normalize_forecast(empty_list_payload, city)
+        self.assertEqual(empty_res["items"], [])
