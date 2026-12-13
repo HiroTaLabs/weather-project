@@ -72,3 +72,36 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
                 result["sun"]["sunset"],
                 _to_iso_utc(raw["sys"]["sunset"])
             )
+
+    def test_current_weather_optional_fields_default_to_none(self):
+        city = _make_city()
+        minimal_raw = {
+            "timezone": 12600,
+            "dt": 1733386873,
+            "weather": [
+                {
+                    "id": 800,
+                    "main": "Clear",
+                    "description": "clear sky",
+                    "icon": "01d",
+                }
+            ],
+            "main": {
+                "temp": 10.0,
+                "feels_like": 9.5,
+                "temp_min": 9.0,
+                "max": 11.0,
+                "temp_max": 11.0,
+                "humidity": 50,
+                "pressure": 1015,
+            },
+            "sys": {},
+        }
+
+        result = normalize_current_weather(minimal_raw, city)
+
+        self.assertIsNone(result["atmosphere"]["visibility"])
+        self.assertIsNone(result["wind"]["speed"])
+        self.assertIsNone(result["wind"]["direction"])
+        self.assertIsNone(result["sun"]["sunrise"])
+        self.assertIsNone(result["sun"]["sunset"])
