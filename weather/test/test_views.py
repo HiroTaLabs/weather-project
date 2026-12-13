@@ -9,7 +9,7 @@ from .base import NoNetworkMixin
 User = get_user_model()
 
 
-class X(TestCase, NoNetworkMixin):
+class WeatherViewTests(TestCase, NoNetworkMixin):
     def setUp(self):
         super().setUp()
         self.client = APIClient()
