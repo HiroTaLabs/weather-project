@@ -231,6 +231,7 @@ class WeatherViewTests(TestCase, NoNetworkMixin):
                     self.client.force_authenticate(user=self.user)
                     self.profile.preferred_units = Profile.TemperatureUnit.FAHRENHEIT
                     self.profile.save(update_fields=["preferred_units"])
+                    self.user.refresh_from_db()
 
                     r3 = self.client.get(reverse(url_name), {"city": self.city.pk})
                     self.assertEqual(r3.data["units"]["system"], "imperial")
@@ -252,6 +253,7 @@ class WeatherViewTests(TestCase, NoNetworkMixin):
                     # 5. Profile C without units -> metric (10.0)
                     self.profile.preferred_units = Profile.TemperatureUnit.CELSIUS
                     self.profile.save(update_fields=["preferred_units"])
+                    self.user.refresh_from_db()
 
                     r5 = self.client.get(reverse(url_name), {"city": self.city.pk})
                     self.assertEqual(r5.data["units"]["system"], "metric")
