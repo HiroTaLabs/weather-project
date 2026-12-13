@@ -1,5 +1,6 @@
 import copy
 import json
+
 from django.test import TestCase
 
 from .base import NoNetworkMixin
@@ -131,6 +132,7 @@ def _sample_forecast_payload() -> dict:
 
 
 class SerializerTests(NoNetworkMixin, TestCase):
+
     def setUp(self):
         super().setUp()
         self.city = City.objects.create(
@@ -183,6 +185,7 @@ class SerializerTests(NoNetworkMixin, TestCase):
         self.assertEqual(original, snapshot)
         self.assertEqual(metric_data["temperature"], snapshot["temperature"])
         self.assertEqual(metric_data["wind"], snapshot["wind"])
+        self.assertEqual(metric_data["atmosphere"], snapshot["atmosphere"])
         self.assertEqual(
             metric_data["units"],
             {"system": "metric", **UNIT_LABELS[UnitSystem.METRIC]},
@@ -233,11 +236,27 @@ class SerializerTests(NoNetworkMixin, TestCase):
         self.assertEqual(len(data["items"]), 2)
 
         first, second = data["items"]
-        self.assertEqual(first["temperature"]["current"], 50.0)
+        self.assertEqual(
+            first["temperature"],
+            {
+                "current": 50.0,
+                "feels_like": 48.2,
+                "min": 46.4,
+                "max": 53.6,
+            },
+        )
         self.assertEqual(first["wind"]["speed"], 4.5)
         self.assertEqual(first["wind"]["direction"], 120)
 
-        self.assertEqual(second["temperature"]["current"], 32.0)
+        self.assertEqual(
+            second["temperature"],
+            {
+                "current": 32.0,
+                "feels_like": 29.3,
+                "min": 28.4,
+                "max": 36.5,
+            },
+        )
         self.assertEqual(second["wind"]["speed"], 13.4)
         self.assertEqual(second["wind"]["direction"], 240)
 
@@ -245,6 +264,8 @@ class SerializerTests(NoNetworkMixin, TestCase):
             data["units"],
             {"system": "imperial", **UNIT_LABELS[UnitSystem.IMPERIAL]},
         )
+        encoded = json.loads(json.dumps(data))
+        self.assertEqual(encoded["units"]["system"], "imperial")
 
     def test_forecast_serializer_empty_items_keeps_units_block(self):
         empty_payload = {
