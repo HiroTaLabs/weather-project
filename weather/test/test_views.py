@@ -178,3 +178,21 @@ class WeatherViewTests(TestCase, NoNetworkMixin):
                     else {"city", "items", "source", "units"}
                 )
                 self.assertEqual(set(resp.data.keys()), expected_keys)
+
+    def test_400_validation_errors_do_not_call_service(self):
+        bad_queries = [
+            ("missing_city", {}, "city"),
+            ("unknown_city", {"city": 999999}, "city"),
+            ("non_numeric_city", {"city": "invalid"}, "city"),
+            ("invalid_units", {"city": self.city.pk, "units": "rankine"}, "units"),
+        ]
+
+        for url_name, _, _, service_name in ENDPOINTS:
+            for case_label, params, err_field in bad_queries:
+                with self.subTest(url_name=url_name, case=case_label):
+                    with patch(f"weather.views.{service_name}") as mock_service:
+                        resp = self.client.get(reverse(url_name), params)
+
+                    self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+                    self.assertIn(err_field, resp.data)
+                    mock_service.assert_not_called()
