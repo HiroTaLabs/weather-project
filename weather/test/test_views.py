@@ -8,6 +8,19 @@ from rest_framework.test import APIClient
 from accounts.models import Profile
 from locations.models import City
 
+from weather.exceptions import (
+    ServiceUnavailable,
+    UpstreamServiceError,
+    UpstreamTimeout,
+)
+from weather.exceptions import (
+    ProviderAuthError,
+    ProviderBadResponse,
+    ProviderRateLimited,
+    ProviderTimeout,
+    ProviderUnavailable,
+)
+
 from .base import NoNetworkMixin
 from weather.views import CurrentWeatherView, ForecastWeatherView
 
@@ -287,3 +300,66 @@ class WeatherViewTests(TestCase, NoNetworkMixin):
                     )
                 self.assertEqual(resp.status_code, status.HTTP_200_OK)
                 self.assertEqual(resp.data["units"]["system"], "imperial")
+
+    def test_disallowed_http_methods_return_405(self):
+        for url_name, _, _, _ in ENDPOINTS:
+            url = reverse(url_name)
+            for method_name in ("post", "put", "patch", "delete"):
+                with self.subTest(url_name=url_name, method=method_name):
+                    resp = getattr(self.client, method_name)(
+                        url,
+                        {"city": self.city.pk}
+                    )
+                    self.assertEqual(
+                        resp.status_code,
+                        status.HTTP_405_METHOD_NOT_ALLOWED
+                    )
+
+    def test_provider_errors_map_through_real_url_without_leaking_secrets(self):
+        secret_msg = "TOP-SECRET-PROVIDER-ERROR-987"
+        error_cases = [
+            (
+                ProviderTimeout(secret_msg),
+                status.HTTP_504_GATEWAY_TIMEOUT,
+                UpstreamTimeout.default_detail, None
+            ),
+            (
+                ProviderUnavailable(secret_msg),
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                ServiceUnavailable.default_detail,
+                "60"
+            ),
+            (
+                ProviderRateLimited(secret_msg),
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                ServiceUnavailable.default_detail,
+                "60"
+            ),
+            (
+                ProviderAuthError(secret_msg),
+                status.HTTP_502_BAD_GATEWAY,
+                UpstreamServiceError.default_detail,
+                None
+            ),
+            (
+                ProviderBadResponse(secret_msg),
+                status.HTTP_502_BAD_GATEWAY,
+                UpstreamServiceError.default_detail,
+                None
+            ),
+        ]
+
+        for url_name, _, _, service_name in ENDPOINTS:
+            for exc, expected_status, expected_detail, retry_after in error_cases:
+                with self.subTest(url_name=url_name, exc=type(exc).__name__):
+                    with patch(f"weather.views.{service_name}", side_effect=exc):
+                        resp = self.client.get(
+                            reverse(url_name),
+                            {"city": self.city.pk}
+                        )
+
+                    self.assertEqual(resp.status_code, expected_status)
+                    self.assertEqual(resp.data["detail"], expected_detail)
+                    self.assertNotIn(secret_msg, str(resp.content))
+                    if retry_after is not None:
+                        self.assertEqual(resp["Retry-After"], retry_after)
