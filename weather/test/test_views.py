@@ -196,3 +196,68 @@ class WeatherViewTests(TestCase, NoNetworkMixin):
                     self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
                     self.assertIn(err_field, resp.data)
                     mock_service.assert_not_called()
+
+    def _extract_temperature_c(self, payload, service_name):
+        if service_name == "get_current_weather":
+            return payload["temperature"]["current"]
+        return payload["items"][0]["temperature"]["current"]
+
+    def test_unit_priority_rules(self):
+        for url_name, _, _, service_name in ENDPOINTS:
+            with self.subTest(url_name=url_name):
+                with patch(
+                    f"weather.views.{service_name}",
+                    side_effect=_service_side_effect_for(service_name, self.city),
+                ):
+                    # 1. Anonymous default -> metric (10.0)
+                    r1 = self.client.get(reverse(url_name), {"city": self.city.pk})
+                    self.assertEqual(r1.data["units"]["system"], "metric")
+                    self.assertEqual(self._extract_temperature_c(
+                        r1.data,
+                        service_name
+                    ), 10.0)
+
+                    # 2. Explicit units=imperial -> imperial (50.0)
+                    r2 = self.client.get(
+                        reverse(url_name), {"city": self.city.pk, "units": "imperial"}
+                    )
+                    self.assertEqual(r2.data["units"]["system"], "imperial")
+                    self.assertEqual(self._extract_temperature_c(
+                        r2.data,
+                        service_name
+                    ), 50.0)
+
+                    # 3. Profile F without units -> imperial (50.0)
+                    self.client.force_authenticate(user=self.user)
+                    self.profile.preferred_units = Profile.TemperatureUnit.FAHRENHEIT
+                    self.profile.save(update_fields=["preferred_units"])
+
+                    r3 = self.client.get(reverse(url_name), {"city": self.city.pk})
+                    self.assertEqual(r3.data["units"]["system"], "imperial")
+                    self.assertEqual(self._extract_temperature_c(
+                        r3.data,
+                        service_name
+                    ), 50.0)
+
+                    # 4. Profile F with explicit units=metric -> metric (10.0)
+                    r4 = self.client.get(
+                        reverse(url_name), {"city": self.city.pk, "units": "metric"}
+                    )
+                    self.assertEqual(r4.data["units"]["system"], "metric")
+                    self.assertEqual(self._extract_temperature_c(
+                        r4.data,
+                        service_name
+                    ), 10.0)
+
+                    # 5. Profile C without units -> metric (10.0)
+                    self.profile.preferred_units = Profile.TemperatureUnit.CELSIUS
+                    self.profile.save(update_fields=["preferred_units"])
+
+                    r5 = self.client.get(reverse(url_name), {"city": self.city.pk})
+                    self.assertEqual(r5.data["units"]["system"], "metric")
+                    self.assertEqual(self._extract_temperature_c(
+                        r5.data,
+                        service_name
+                    ), 10.0)
+
+                    self.client.force_authenticate(user=None)
