@@ -1,10 +1,14 @@
+import copy
+import json
 from django.test import TestCase
 
 from .base import NoNetworkMixin
 from locations.models import City
 from weather.serializers import (
     WeatherQuerySerializer,
+    CurrentWeatherSerializer,
 )
+from weather.units import UNIT_LABELS, UnitSystem
 
 
 def _sample_current_payload() -> dict:
@@ -162,3 +166,43 @@ class SerializerTests(NoNetworkMixin, TestCase):
         )
         self.assertFalse(invalid_units.is_valid())
         self.assertIn("units", invalid_units.errors)
+
+    def test_current_serializer_metric_vs_imperial_and_immutability(self):
+        original = _sample_current_payload()
+        snapshot = copy.deepcopy(original)
+
+        metric_data = CurrentWeatherSerializer(
+            original, context={"units": UnitSystem.METRIC}
+        ).data
+        self.assertEqual(original, snapshot)
+        self.assertEqual(metric_data["temperature"], snapshot["temperature"])
+        self.assertEqual(metric_data["wind"], snapshot["wind"])
+        self.assertEqual(
+            metric_data["units"],
+            {"system": "metric", **UNIT_LABELS[UnitSystem.METRIC]},
+        )
+
+        imperial_data = CurrentWeatherSerializer(
+            original, context={"units": UnitSystem.IMPERIAL}
+        ).data
+        self.assertEqual(original, snapshot)
+        self.assertEqual(
+            imperial_data["temperature"],
+            {
+                "current": 41.0,
+                "feels_like": 37.8,
+                "min": 34.7,
+                "max": 47.1,
+            },
+        )
+        self.assertEqual(imperial_data["wind"]["speed"], 10.1)
+        self.assertEqual(imperial_data["wind"]["direction"], 270)
+        self.assertEqual(imperial_data["atmosphere"], snapshot["atmosphere"])
+        self.assertEqual(
+            imperial_data["units"],
+            {"system": "imperial", **UNIT_LABELS[UnitSystem.IMPERIAL]},
+        )
+
+        encoded = json.loads(json.dumps(imperial_data))
+        self.assertIsInstance(encoded["units"]["system"], str)
+        self.assertEqual(encoded["units"]["system"], "imperial")
