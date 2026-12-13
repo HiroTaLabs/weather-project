@@ -1,5 +1,6 @@
 from django.test import TestCase
 
+from locations.models import City
 from .base import NoNetworkMixin
 
 
@@ -122,4 +123,15 @@ def _sample_forecast_payload() -> dict:
 
 
 class SerializerTests(NoNetworkMixin, TestCase):
-    pass
+    def setUp(self):
+        super().setUp()
+        self.city = City.objects.create(
+            geoname_id=112931,
+            name="Tehran",
+            country="IR",
+            lat=35.69439,
+            lon=51.42151,
+        )
+
+    def test_query_serializer_valid_city_returns_instance(self):
+        pass
