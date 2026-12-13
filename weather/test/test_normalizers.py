@@ -17,27 +17,33 @@ FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 
 
 def _load_fixture(filename: str) -> dict:
+    """Load a JSON provider-response fixture from the local fixtures folder."""
     with (FIXTURES_DIR / filename).open("r", encoding="utf-8") as f:
         return json.load(f)
 
 
 def _make_city(city_id=18147, name="DB City Name", country="IR"):
+    """Build the lightweight city object required by the normalizer tests."""
     return SimpleNamespace(id=city_id, name=name, country=country)
 
 
 class NormalizerTests(NoNetworkMixin, SimpleTestCase):
+    """Test provider-payload normalization without database or network access."""
 
     def setUp(self):
+        """Load canonical current-weather and forecast provider payloads."""
         super().setUp()
         self.raw_current = _load_fixture("current_weather.json")
         self.raw_forecast = _load_fixture("forecast.json")
 
     def test_to_iso_utc_epoch_zero(self):
+        """Format the Unix epoch as a UTC ISO-8601 timestamp ending in Z."""
         self.assertEqual(_to_iso_utc(0), "1970-01-01T00:00:00Z")
         self.assertTrue(_to_iso_utc(0).endswith("Z"))
         self.assertNotIn("+00:00", _to_iso_utc(0))
 
     def test_current_weather_full_fixture_and_city_from_db(self):
+        """Normalize all current fields and prefer stored city identity."""
         city = _make_city(city_id=999, name="Custom DB Tehran")
         raw = copy.deepcopy(self.raw_current)
         raw["name"] = "Provider Ignored Name"
@@ -93,6 +99,7 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
         self.assertEqual(raw, original_raw)
 
     def test_current_weather_optional_fields_default_to_none(self):
+        """Use None for optional wind, visibility, and sun values when absent."""
         city = _make_city()
         minimal_raw = {
             "timezone": 12600,
@@ -126,6 +133,7 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
         self.assertIsNone(result["sun"]["sunset"])
 
     def test_current_weather_invalid_payloads_raise_bad_response(self):
+        """Convert missing, empty, and wrongly typed required fields uniformly."""
         city = _make_city()
         bad_cases = [
             ("missing_weather", lambda d: d.pop("weather", None)),
@@ -154,6 +162,7 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
                 )
 
     def test_cached_flag_passed_through(self):
+        """Preserve the caller's cache status in normalized source metadata."""
         city = _make_city()
         res_true = normalize_current_weather(
             copy.deepcopy(self.raw_current),
@@ -170,6 +179,7 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
         self.assertFalse(res_false["source"]["cached"])
 
     def test_forecast_full_fixture_order_keys_and_sun(self):
+        """Normalize every forecast entry in order and place sun on the city."""
         city = _make_city(city_id=18147, name="Tehran", country="IR")
         raw = copy.deepcopy(self.raw_forecast)
         original_raw = copy.deepcopy(raw)
@@ -207,6 +217,7 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
         self.assertEqual(raw, original_raw)
 
     def test_forecast_precipitation_and_missing_sun_and_empty_list(self):
+        """Normalize precipitation defaults, absent sun values, and no entries."""
         city = _make_city()
         base_payload = {
             "city": {"timezone": 3600},
@@ -274,6 +285,7 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
         self.assertEqual(empty_res["items"], [])
 
     def test_forecast_missing_timezone_and_invalid_payloads_raise_bad_response(self):
+        """Reject absent timezone and malformed forecast structure consistently."""
         city = _make_city()
         bad_cases = [
             ("missing_city_timezone", lambda d: d["city"].pop("timezone", None)),
