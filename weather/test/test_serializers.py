@@ -211,3 +211,12 @@ class SerializerTests(NoNetworkMixin, TestCase):
         encoded = json.loads(json.dumps(imperial_data))
         self.assertIsInstance(encoded["units"]["system"], str)
         self.assertEqual(encoded["units"]["system"], "imperial")
+
+    def test_current_serializer_none_wind_speed_and_none_context_units(self):
+        payload = _sample_current_payload()
+        payload["wind"]["speed"] = None
+
+        data = CurrentWeatherSerializer(payload, context={"units": None}).data
+        self.assertIsNone(data["wind"]["speed"])
+        self.assertEqual(data["wind"]["direction"], 270)
+        self.assertEqual(data["units"]["system"], "metric")
