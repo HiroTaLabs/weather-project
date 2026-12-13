@@ -2,6 +2,7 @@ import copy
 import json
 from pathlib import Path
 from types import SimpleNamespace
+
 from django.test import SimpleTestCase
 
 from .base import NoNetworkMixin
@@ -25,7 +26,6 @@ def _make_city(city_id=18147, name="DB City Name", country="IR"):
 
 
 class NormalizerTests(NoNetworkMixin, SimpleTestCase):
-    """Test provider-payload normalization without database or network access."""
 
     def setUp(self):
         super().setUp()
@@ -41,6 +41,7 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
         city = _make_city(city_id=999, name="Custom DB Tehran")
         raw = copy.deepcopy(self.raw_current)
         raw["name"] = "Provider Ignored Name"
+        original_raw = copy.deepcopy(raw)
 
         result = normalize_current_weather(raw, city)
 
@@ -60,20 +61,36 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
         self.assertEqual(result["temperature"]["min"], raw["main"]["temp_min"])
         self.assertEqual(result["temperature"]["max"], raw["main"]["temp_max"])
         self.assertEqual(
+            result["condition"],
+            {
+                "code": raw["weather"][0]["id"],
+                "main": raw["weather"][0]["main"],
+                "description": raw["weather"][0]["description"],
+                "icon": raw["weather"][0]["icon"],
+            },
+        )
+        self.assertEqual(
+            result["atmosphere"],
+            {
+                "humidity": raw["main"]["humidity"],
+                "pressure": raw["main"]["pressure"],
+                "visibility": raw["visibility"],
+            },
+        )
+        self.assertEqual(
+            result["wind"],
+            {
+                "speed": raw["wind"]["speed"],
+                "direction": raw["wind"]["deg"],
+            },
+        )
+        self.assertEqual(
             result["source"],
             {"provider": "OpenWeatherMap", "cached": False}
         )
-
-        if "sunrise" in raw.get("sys", {}):
-            self.assertEqual(
-                result["sun"]["sunrise"],
-                _to_iso_utc(raw["sys"]["sunrise"])
-            )
-        if "sunset" in raw.get("sys", {}):
-            self.assertEqual(
-                result["sun"]["sunset"],
-                _to_iso_utc(raw["sys"]["sunset"])
-            )
+        self.assertEqual(result["sun"]["sunrise"], _to_iso_utc(raw["sys"]["sunrise"]))
+        self.assertEqual(result["sun"]["sunset"], _to_iso_utc(raw["sys"]["sunset"]))
+        self.assertEqual(raw, original_raw)
 
     def test_current_weather_optional_fields_default_to_none(self):
         city = _make_city()
@@ -117,6 +134,9 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
             ("empty_main", lambda d: d.pop("main", [])),
             ("wrong_type_main", lambda d: d.__setitem__("main", "not-a-dict")),
             ("missing_temp", lambda d: d["main"].pop("temp", None)),
+            ("missing_temp_min", lambda d: d["main"].pop("temp_min", None)),
+            ("missing_temp_max", lambda d: d["main"].pop("temp_max", None)),
+            ("missing_weather_id", lambda d: d["weather"][0].pop("id", None)),
             ("missing_dt", lambda d: d.pop("dt", None)),
             ("missing_timezone", lambda d: d.pop("timezone", None)),
             ("wrong_type_dt", lambda d: d.__setitem__("dt", "not-a-timestamp")),
@@ -152,13 +172,20 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
     def test_forecast_full_fixture_order_keys_and_sun(self):
         city = _make_city(city_id=18147, name="Tehran", country="IR")
         raw = copy.deepcopy(self.raw_forecast)
+        original_raw = copy.deepcopy(raw)
 
         result = normalize_forecast(raw, city, cached=True)
 
         self.assertEqual(len(result["items"]), len(raw["list"]))
         self.assertEqual(result["city"]["name"], "Tehran")
         self.assertEqual(result["city"]["timezone_offset"], raw["city"]["timezone"])
-        self.assertIn("sun", result["city"])
+        self.assertEqual(
+            result["city"]["sun"],
+            {
+                "sunrise": _to_iso_utc(raw["city"]["sunrise"]),
+                "sunset": _to_iso_utc(raw["city"]["sunset"]),
+            },
+        )
         self.assertTrue(result["source"]["cached"])
 
         for idx, (entry, item) in enumerate(zip(raw["list"], result["items"])):
@@ -177,6 +204,7 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
                         "precipitation_mm",
                     },
                 )
+        self.assertEqual(raw, original_raw)
 
     def test_forecast_precipitation_and_missing_sun_and_empty_list(self):
         city = _make_city()
