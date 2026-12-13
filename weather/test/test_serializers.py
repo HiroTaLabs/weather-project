@@ -1,7 +1,10 @@
 from django.test import TestCase
 
-from locations.models import City
 from .base import NoNetworkMixin
+from locations.models import City
+from weather.serializers import (
+    WeatherQuerySerializer,
+)
 
 
 def _sample_current_payload() -> dict:
@@ -134,4 +137,10 @@ class SerializerTests(NoNetworkMixin, TestCase):
         )
 
     def test_query_serializer_valid_city_returns_instance(self):
-        pass
+        serializer = WeatherQuerySerializer(
+            data={"city": self.city.pk, "units": "metric"}
+        )
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        self.assertIsInstance(serializer.validated_data["city"], City)
+        self.assertEqual(serializer.validated_data["units"], "metric")
+        self.assertEqual(serializer.validated_data["city"].pk, self.city.pk)
