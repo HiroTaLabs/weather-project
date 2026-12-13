@@ -263,3 +263,27 @@ class WeatherViewTests(TestCase, NoNetworkMixin):
                     ), 10.0)
 
                     self.client.force_authenticate(user=None)
+
+    def test_jwt_bearer_token_authentication_if_configured(self):
+        try:
+            from rest_framework_simplejwt.tokens import AccessToken
+        except ImportError:
+            self.skipTest("djangorestframework-simplejwt is not installed")
+
+        token = str(AccessToken.for_user(self.user))
+        self.profile.preferred_units = Profile.TemperatureUnit.FAHRENHEIT
+        self.profile.save(update_fields=["preferred_units"])
+
+        for url_name, _, _, service_name in ENDPOINTS:
+            with self.subTest(url_name=url_name):
+                with patch(
+                    f"weather.views.{service_name}",
+                    side_effect=_service_side_effect_for(service_name, self.city),
+                ):
+                    resp = self.client.get(
+                        reverse(url_name),
+                        {"city": self.city.pk},
+                        HTTP_AUTHORIZATION=f"Bearer {token}",
+                    )
+                self.assertEqual(resp.status_code, status.HTTP_200_OK)
+                self.assertEqual(resp.data["units"]["system"], "imperial")
