@@ -144,3 +144,21 @@ class SerializerTests(NoNetworkMixin, TestCase):
         self.assertIsInstance(serializer.validated_data["city"], City)
         self.assertEqual(serializer.validated_data["units"], "metric")
         self.assertEqual(serializer.validated_data["city"].pk, self.city.pk)
+
+    def test_query_serializer_invalid_city_and_units(self):
+        invalid_city_cases = [
+            ("missing", {}),
+            ("unknown", {"city": 999999}),
+            ("non_numeric", {"city": "abc"}),
+        ]
+        for label, payload in invalid_city_cases:
+            with self.subTest(case=label):
+                serializer = WeatherQuerySerializer(data=payload)
+                self.assertFalse(serializer.is_valid())
+                self.assertIn("city", serializer.errors)
+
+        invalid_units = WeatherQuerySerializer(
+            data={"city": self.city.pk, "units": "kelvin"}
+        )
+        self.assertFalse(invalid_units.is_valid())
+        self.assertIn("units", invalid_units.errors)
