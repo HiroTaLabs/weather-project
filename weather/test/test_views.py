@@ -9,6 +9,96 @@ from .base import NoNetworkMixin
 User = get_user_model()
 
 
+def _fake_current_normalized(city):
+    return {
+        "city": {
+            "id": city.id,
+            "name": city.name,
+            "country": city.country,
+            "timezone_offset": 12600,
+        },
+        "observed_at": "2026-12-05T08:21:13Z",
+        "condition": {
+            "code": 800,
+            "main": "Clear",
+            "description": "clear sky",
+            "icon": "01d",
+        },
+        "temperature": {
+            "current": 10.0,
+            "feels_like": 9.0,
+            "min": 8.0,
+            "max": 12.0,
+        },
+        "atmosphere": {
+            "humidity": 60,
+            "pressure": 1018,
+            "visibility": 10000,
+        },
+        "wind": {
+            "speed": 2.0,
+            "direction": 180,
+        },
+        "sun": {
+            "sunrise": "2026-12-05T03:29:02Z",
+            "sunset": "2026-12-05T13:20:55Z",
+        },
+        "source": {
+            "provider": "OpenWeatherMap",
+            "cached": False,
+        },
+    }
+
+
+def _fake_forecast_normalized(city):
+    return {
+        "city": {
+            "id": city.id,
+            "name": city.name,
+            "country": city.country,
+            "timezone_offset": 12600,
+            "sun": {
+                "sunrise": "2026-12-05T03:29:02Z",
+                "sunset": "2026-12-05T13:20:55Z",
+            },
+        },
+        "items": [
+            {
+                "timestamp": "2026-12-05T09:00:00Z",
+                "condition": {
+                    "code": 800,
+                    "main": "Clear",
+                    "description": "clear sky",
+                    "icon": "01d",
+                },
+                "temperature": {
+                    "current": 10.0,
+                    "feels_like": 9.0,
+                    "min": 8.0,
+                    "max": 12.0,
+                },
+                "atmosphere": {
+                    "humidity": 60,
+                    "pressure": 1018,
+                    "visibility": 10000,
+                    "rain_mm": 0.0,
+                    "snow_mm": 0.0,
+                },
+                "wind": {
+                    "speed": 2.0,
+                    "direction": 180,
+                },
+                "precipitation_probability": 0.0,
+                "precipitation_mm": 0.0,
+            }
+        ],
+        "source": {
+            "provider": "OpenWeatherMap",
+            "cached": False,
+        },
+    }
+
+
 class WeatherViewTests(TestCase, NoNetworkMixin):
     def setUp(self):
         super().setUp()
