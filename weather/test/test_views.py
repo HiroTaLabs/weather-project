@@ -1,12 +1,29 @@
 from django.test import TestCase
 from django.contrib.auth import get_user_model
+from django.urls import resolve, reverse
 from rest_framework.test import APIClient
 from accounts.models import Profile
 from locations.models import City
 
 from .base import NoNetworkMixin
+from weather.views import CurrentWeatherView, ForecastWeatherView
 
 User = get_user_model()
+
+ENDPOINTS = (
+    (
+        "current-weather",
+        "/api/weather/current/",
+        CurrentWeatherView,
+        "get_current_weather"
+    ),
+    (
+        "forecast-weather",
+        "/api/weather/forecast/",
+        ForecastWeatherView,
+        "get_forecast"
+    ),
+)
 
 
 def _fake_current_normalized(city):
@@ -122,3 +139,11 @@ class WeatherViewTests(TestCase, NoNetworkMixin):
             password="strong-password-123",
         )
         self.profile, _ = Profile.objects.get_or_create(user=self.user)
+
+    def test_url_names_reverse_and_resolve(self):
+        for url_name, expected_path, view_cls, _ in ENDPOINTS:
+            with self.subTest(url_name=url_name):
+                reverse_url = reverse(url_name)
+                self.assertEqual(reverse_url, expected_path)
+                match = resolve(expected_path)
+                self.assertIs(match.func.view_class, view_cls)
