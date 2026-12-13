@@ -148,3 +148,69 @@ class WeatherFlowTests(TestCase):
                         "appid": "flow-test-api-key",
                     },
                 )
+
+    def test_forecast_full_flow_metric_and_imperial(self):
+        """Normalize and serialize all forecast entries, including city sun data."""
+        cases = (
+            ("metric", 5.2, 0.8, "°C", "m/s"),
+            ("imperial", 41.4, 1.7, "°F", "mph"),
+        )
+
+        for system, expected_temp, expected_wind, temp_label, wind_label in cases:
+            with self.subTest(units=system):
+                with patch(
+                    "requests.Session.get",
+                    return_value=_provider_response(self.forecast_payload),
+                ) as provider_get:
+                    response = self.client.get(
+                        FORECAST_URL,
+                        {"city": self.city.pk, "units": system},
+                    )
+
+                self.assertEqual(response.status_code, 200)
+                data = response.json()
+                self.assertEqual(set(data), {"city", "items", "source", "units"})
+                self.assertEqual(data["city"]["name"], "Tehran DB")
+                self.assertEqual(data["city"]["timezone_offset"], 12600)
+                self.assertEqual(
+                    data["city"]["sun"],
+                    {
+                        "sunrise": "2026-12-05T03:29:09Z",
+                        "sunset": "2026-12-05T13:21:03Z",
+                    },
+                )
+                self.assertEqual(len(data["items"]), len(self.forecast_payload["list"]))
+                self.assertEqual(data["items"][0]["timestamp"], "2026-12-05T12:00:00Z")
+                self.assertEqual(
+                    data["items"][0]["temperature"]["current"],
+                    expected_temp,
+                )
+                self.assertEqual(data["items"][0]["wind"]["speed"], expected_wind)
+                self.assertEqual(data["items"][0]["wind"]["direction"], 284)
+                self.assertNotIn("sun", data["items"][0])
+                self.assertEqual(
+                    data["units"],
+                    {
+                        "system": system,
+                        "temperature": temp_label,
+                        "wind_speed": wind_label,
+                    },
+                )
+                self.assertEqual(
+                    data["source"],
+                    {"provider": "OpenWeatherMap", "cached": False},
+                )
+                provider_get.assert_called_once()
+                self.assertEqual(
+                    provider_get.call_args.args[0],
+                    "https://api.openweathermap.org/data/2.5/forecast",
+                )
+                self.assertEqual(
+                    provider_get.call_args.kwargs["params"],
+                    {
+                        "lat": self.city.lat,
+                        "lon": self.city.lon,
+                        "units": "metric",
+                        "appid": "flow-test-api-key",
+                    },
+                )
