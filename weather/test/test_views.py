@@ -99,6 +99,12 @@ def _fake_forecast_normalized(city):
     }
 
 
+def _service_side_effect_for(service_name, city):
+    if service_name == "get_current_weather":
+        return lambda _city: _fake_current_normalized(city)
+    return lambda _city: _fake_forecast_normalized(city)
+
+
 class WeatherViewTests(TestCase, NoNetworkMixin):
     def setUp(self):
         super().setUp()
