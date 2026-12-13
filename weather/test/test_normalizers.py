@@ -9,6 +9,7 @@ from weather.exceptions import ProviderBadResponse
 from weather.normalizers import (
     _to_iso_utc,
     normalize_current_weather,
+    normalize_forecast
 )
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
@@ -147,3 +148,32 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
 
         self.assertTrue(res_true["source"]["cached"])
         self.assertFalse(res_false["source"]["cached"])
+
+    def test_forecast_full_fixture_order_keys_and_sun(self):
+        city = _make_city(city_id=18147, name="Tehran", country="IR")
+        raw = copy.deepcopy(self.raw_forecast)
+
+        result = normalize_forecast(raw, city, cached=True)
+
+        self.assertEqual(len(result["items"]), len(raw["list"]))
+        self.assertEqual(result["city"]["name"], "Tehran")
+        self.assertEqual(result["city"]["timezone_offset"], raw["city"]["timezone"])
+        self.assertIn("sun", result["city"])
+        self.assertTrue(result["source"]["cached"])
+
+        for idx, (entry, item) in enumerate(zip(raw["list"], result["items"])):
+            with self.subTest(index=idx):
+                self.assertEqual(item["timestamp"], _to_iso_utc(entry["dt"]))
+                self.assertNotIn("sun", item)
+                self.assertEqual(
+                    set(item.keys()),
+                    {
+                        "timestamp",
+                        "condition",
+                        "temperature",
+                        "atmosphere",
+                        "wind",
+                        "precipitation_probability",
+                        "precipitation_mm",
+                    },
+                )
