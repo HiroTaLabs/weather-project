@@ -1,0 +1,150 @@
+"""End-to-end tests for weather API flows with mocked provider HTTP responses."""
+
+import json
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+from django.test import TestCase, override_settings
+from rest_framework.test import APIClient
+
+from locations.models import City
+from weather.client import get_weather_client
+
+
+FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
+CURRENT_URL = "/api/weather/current/"
+FORECAST_URL = "/api/weather/forecast/"
+
+
+def _load_fixture(filename):
+    """Load a real OpenWeatherMap response fixture from disk."""
+    with (FIXTURES_DIR / filename).open("r", encoding="utf-8") as fixture_file:
+        return json.load(fixture_file)
+
+
+def _provider_response(payload=None, status_code=200):
+    """Create a mock provider response with the requested status and JSON body."""
+    response = MagicMock()
+    response.status_code = status_code
+    response.json.return_value = payload
+    return response
+
+
+@override_settings(OPENWEATHER_API_KEY="flow-test-api-key")
+class WeatherFlowTests(TestCase):
+    """Exercise the endpoint-to-provider-to-serializer flow without live HTTP."""
+
+    def setUp(self):
+        """Create a city and load provider fixtures used in full-stack requests."""
+        super().setUp()
+        get_weather_client.cache_clear()
+        self.addCleanup(self._close_and_clear_weather_client)
+        self.client = APIClient()
+        self.city = City.objects.create(
+            geoname_id=112931,
+            name="Tehran DB",
+            country="IR",
+            lat=35.6892,
+            lon=51.389,
+        )
+        self.current_payload = _load_fixture("current_weather.json")
+        self.forecast_payload = _load_fixture("forecast.json")
+
+    @staticmethod
+    def _close_and_clear_weather_client():
+        """Close and clear the lazily cached client after each test."""
+        if get_weather_client.cache_info().currsize:
+            get_weather_client().close()
+        get_weather_client.cache_clear()
+
+    def test_current_weather_full_flow_metric_and_imperial(self):
+        """Return normalized current weather and requested units through the URL."""
+        cases = (
+            (
+                "metric",
+                {"current": 5.2, "feels_like": 5.2, "min": 5.2, "max": 5.2},
+                0.7,
+            ),
+            (
+                "imperial",
+                {"current": 41.4, "feels_like": 41.4, "min": 41.4, "max": 41.4},
+                1.7,
+            ),
+        )
+
+        for system, expected_temperatures, expected_wind_speed in cases:
+            with self.subTest(units=system):
+                with patch(
+                    "requests.Session.get",
+                    return_value=_provider_response(self.current_payload),
+                ) as provider_get:
+                    response = self.client.get(
+                        CURRENT_URL,
+                        {"city": self.city.pk, "units": system},
+                    )
+
+                self.assertEqual(response.status_code, 200)
+                data = response.json()
+                self.assertEqual(
+                    set(data),
+                    {
+                        "city", "observed_at", "condition", "temperature",
+                        "atmosphere", "wind", "sun", "source", "units",
+                    },
+                )
+                self.assertEqual(
+                    data["city"],
+                    {
+                        "id": self.city.pk,
+                        "name": "Tehran DB",
+                        "country": "IR",
+                        "timezone_offset": 12600,
+                    },
+                )
+                self.assertEqual(data["observed_at"], "2026-12-05T09:29:53Z")
+                self.assertEqual(data["condition"]["code"], 800)
+                self.assertEqual(data["temperature"], expected_temperatures)
+                self.assertEqual(data["atmosphere"], {
+                    "humidity": 64,
+                    "pressure": 1017,
+                    "visibility": 7641,
+                })
+                self.assertEqual(
+                    data["wind"],
+                    {"speed": expected_wind_speed, "direction": 314},
+                )
+                self.assertEqual(
+                    data["sun"],
+                    {
+                        "sunrise": "2026-12-05T03:29:09Z",
+                        "sunset": "2026-12-05T13:21:03Z",
+                    },
+                )
+                self.assertEqual(
+                    data["source"],
+                    {"provider": "OpenWeatherMap", "cached": False},
+                )
+                self.assertEqual(
+                    data["units"],
+                    {
+                        "system": system,
+                        "temperature": "°C" if system == "metric" else "°F",
+                        "wind_speed": "m/s" if system == "metric" else "mph",
+                    },
+                )
+                provider_get.assert_called_once()
+                request_url = provider_get.call_args.args[0]
+                request_params = provider_get.call_args.kwargs["params"]
+                self.assertEqual(
+                    request_url,
+                    "https://api.openweathermap.org/data/2.5/weather",
+                )
+                self.assertEqual(
+                    request_params,
+                    {
+                        "lat": self.city.lat,
+                        "lon": self.city.lon,
+                        "units": "metric",
+                        "appid": "flow-test-api-key",
+                    },
+                )
