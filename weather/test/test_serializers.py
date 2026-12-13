@@ -245,3 +245,18 @@ class SerializerTests(NoNetworkMixin, TestCase):
             data["units"],
             {"system": "imperial", **UNIT_LABELS[UnitSystem.IMPERIAL]},
         )
+
+    def test_forecast_serializer_empty_items_keeps_units_block(self):
+        empty_payload = {
+            "city": _sample_forecast_payload()["city"],
+            "items": [],
+            "source": {"provider": "OpenWeatherMap", "cached": False},
+        }
+        data = ForecastWeatherSerializer(
+            empty_payload, context={"units": UnitSystem.METRIC}
+        ).data
+        self.assertEqual(data["items"], [])
+        self.assertEqual(
+            data["units"],
+            {"system": "metric", **UNIT_LABELS[UnitSystem.METRIC]},
+        )
