@@ -46,3 +46,45 @@ class CityListViewTests(TestCase):
             [(item["name"], item["id"]) for item in payload["results"]],
             [(city.name, city.pk) for city in expected[:20]],
         )
+
+    def test_second_page_contains_remaining_cities(self):
+        """Return the remaining five entries when requesting page two."""
+        expected = sorted(self.cities, key=lambda city: (city.name, city.pk))
+        response = self.client.get(self.url, {"page": 2})
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(len(payload["results"]), 5)
+        self.assertIsNotNone(payload["previous"])
+        self.assertIsNone(payload["next"])
+        self.assertEqual(
+            [(item["name"], item["id"]) for item in payload["results"]],
+            [(city.name, city.pk) for city in expected[20:]],
+        )
+
+    def test_search_matches_name_prefix_case_insensitively(self):
+        """Match city-name prefixes without regard to letter case."""
+        City.objects.create(
+            geoname_id=200001,
+            name="Tehran Central",
+            country="IR",
+            lat=35.7,
+            lon=51.4,
+        )
+        City.objects.create(
+            geoname_id=200002,
+            name="Mashhad",
+            country="IR",
+            lat=36.3,
+            lon=59.6,
+        )
+
+        response = self.client.get(self.url, {"search": "tEh"})
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["count"], 1)
+        self.assertEqual(
+            [item["name"] for item in payload["results"]],
+            ["Tehran Central"],
+        )
