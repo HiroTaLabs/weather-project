@@ -279,6 +279,25 @@ class SerializerTests(NoNetworkMixin, TestCase):
         encoded = json.loads(json.dumps(data))
         self.assertEqual(encoded["units"]["system"], "imperial")
 
+    def test_forecast_metric_values_are_unchanged(self):
+        """Leave forecast temperatures and wind unchanged for metric requests."""
+        original = _sample_forecast_payload()
+        snapshot = copy.deepcopy(original)
+
+        data = ForecastWeatherSerializer(
+            original,
+            context={"units": UnitSystem.METRIC},
+        ).data
+
+        self.assertEqual(data["items"], snapshot["items"])
+        self.assertEqual(data["city"], snapshot["city"])
+        self.assertEqual(data["source"], snapshot["source"])
+        self.assertEqual(
+            data["units"],
+            {"system": "metric", **UNIT_LABELS[UnitSystem.METRIC]},
+        )
+        self.assertEqual(original, snapshot)
+
     def test_forecast_serializer_empty_items_keeps_units_block(self):
         """Return an empty item list while still describing the selected units."""
         empty_payload = {
