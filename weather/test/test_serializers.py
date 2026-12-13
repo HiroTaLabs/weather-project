@@ -1,3 +1,5 @@
+"""Tests for weather request validation and response serialization."""
+
 import copy
 import json
 
@@ -14,6 +16,7 @@ from weather.units import UNIT_LABELS, UnitSystem
 
 
 def _sample_current_payload() -> dict:
+    """Return representative normalized current-weather data in metric units."""
     return {
         "city": {
             "id": 18147,
@@ -55,6 +58,7 @@ def _sample_current_payload() -> dict:
 
 
 def _sample_forecast_payload() -> dict:
+    """Return representative normalized forecast data with two entries."""
     return {
         "city": {
             "id": 18147,
@@ -132,8 +136,10 @@ def _sample_forecast_payload() -> dict:
 
 
 class SerializerTests(NoNetworkMixin, TestCase):
+    """Verify query validation and metric/imperial weather representations."""
 
     def setUp(self):
+        """Create a city record used by the query serializer tests."""
         super().setUp()
         self.city = City.objects.create(
             geoname_id=112931,
@@ -144,6 +150,7 @@ class SerializerTests(NoNetworkMixin, TestCase):
         )
 
     def test_query_serializer_valid_city_returns_instance(self):
+        """Resolve a valid primary key to its City instance and retain units."""
         serializer = WeatherQuerySerializer(
             data={"city": self.city.pk, "units": "metric"}
         )
@@ -153,6 +160,7 @@ class SerializerTests(NoNetworkMixin, TestCase):
         self.assertEqual(serializer.validated_data["city"].pk, self.city.pk)
 
     def test_query_serializer_invalid_city_and_units(self):
+        """Reject absent, unknown, or malformed city and unit parameters."""
         invalid_city_cases = [
             ("missing", {}),
             ("unknown", {"city": 999999}),
@@ -171,11 +179,13 @@ class SerializerTests(NoNetworkMixin, TestCase):
         self.assertIn("units", invalid_units.errors)
 
     def test_query_serializer_omitted_units_not_in_validated_data(self):
+        """Leave omitted units unset so the view can use a profile preference."""
         serializer = WeatherQuerySerializer(data={"city": self.city.pk})
         self.assertTrue(serializer.is_valid(), serializer.errors)
         self.assertNotIn("units", serializer.validated_data)
 
     def test_current_serializer_metric_vs_imperial_and_immutability(self):
+        """Keep metric values, convert imperial values, and preserve input data."""
         original = _sample_current_payload()
         snapshot = copy.deepcopy(original)
 
@@ -217,6 +227,7 @@ class SerializerTests(NoNetworkMixin, TestCase):
         self.assertEqual(encoded["units"]["system"], "imperial")
 
     def test_current_serializer_none_wind_speed_and_none_context_units(self):
+        """Keep missing wind speed as None and default missing context to metric."""
         payload = _sample_current_payload()
         payload["wind"]["speed"] = None
 
@@ -226,6 +237,7 @@ class SerializerTests(NoNetworkMixin, TestCase):
         self.assertEqual(data["units"]["system"], "metric")
 
     def test_forecast_serializer_converts_each_item_and_preserves_input(self):
+        """Convert every forecast measurement while preserving directions/input."""
         original = _sample_forecast_payload()
         snapshot = copy.deepcopy(original)
 
@@ -268,6 +280,7 @@ class SerializerTests(NoNetworkMixin, TestCase):
         self.assertEqual(encoded["units"]["system"], "imperial")
 
     def test_forecast_serializer_empty_items_keeps_units_block(self):
+        """Return an empty item list while still describing the selected units."""
         empty_payload = {
             "city": _sample_forecast_payload()["city"],
             "items": [],
