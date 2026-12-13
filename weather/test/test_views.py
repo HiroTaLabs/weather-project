@@ -1,6 +1,9 @@
+from unittest.mock import patch
+
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.urls import resolve, reverse
+from rest_framework import status
 from rest_framework.test import APIClient
 from accounts.models import Profile
 from locations.models import City
@@ -147,3 +150,31 @@ class WeatherViewTests(TestCase, NoNetworkMixin):
                 self.assertEqual(reverse_url, expected_path)
                 match = resolve(expected_path)
                 self.assertIs(match.func.view_class, view_cls)
+
+    def test_anonymous_200_and_expected_top_level_keys(self):
+        for url_name, _, _, service_name in ENDPOINTS:
+            with self.subTest(url_name=url_name):
+                with patch(
+                    f"weather.views.{service_name}",
+                    side_effect=_service_side_effect_for(service_name, self.city),
+                ) as mock_service:
+                    resp = self.client.get(reverse(url_name), {"city": self.city.pk})
+
+                self.assertEqual(resp.status_code, status.HTTP_200_OK)
+                mock_service.assert_called_once_with(self.city)
+                expected_keys = (
+                    {
+                        "city",
+                        "observed_at",
+                        "condition",
+                        "temperature",
+                        "atmosphere",
+                        "wind",
+                        "sun",
+                        "source",
+                        "units"
+                    }
+                    if service_name == "get_current_weather"
+                    else {"city", "items", "source", "units"}
+                )
+                self.assertEqual(set(resp.data.keys()), expected_keys)
