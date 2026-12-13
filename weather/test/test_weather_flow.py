@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import requests
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -214,3 +215,34 @@ class WeatherFlowTests(TestCase):
                         "appid": "flow-test-api-key",
                     },
                 )
+
+    def test_provider_failures_map_to_api_statuses(self):
+        """Map provider auth, rate-limit, server, and timeout errors at the URL."""
+        cases = (
+            ("auth", _provider_response(status_code=401), 502),
+            ("rate_limited", _provider_response(status_code=429), 503),
+            ("server_error", _provider_response(status_code=500), 503),
+            ("timeout", requests.Timeout("upstream timeout"), 504),
+        )
+
+        for label, provider_result, expected_status in cases:
+            with self.subTest(error=label):
+                with patch(
+                    "requests.Session.get",
+                    side_effect=provider_result
+                    if isinstance(provider_result, BaseException)
+                    else None,
+                    return_value=None
+                    if isinstance(provider_result, BaseException)
+                    else provider_result,
+                ):
+                    response = self.client.get(
+                        CURRENT_URL,
+                        {"city": self.city.pk},
+                    )
+
+                self.assertEqual(response.status_code, expected_status)
+                self.assertIn("detail", response.json())
+                self.assertNotIn("upstream timeout", str(response.json()))
+                if expected_status == 503:
+                    self.assertEqual(response["Retry-After"], "60")
