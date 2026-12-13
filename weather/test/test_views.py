@@ -363,3 +363,27 @@ class WeatherViewTests(TestCase, NoNetworkMixin):
                     self.assertNotIn(secret_msg, str(resp.content))
                     if retry_after is not None:
                         self.assertEqual(resp["Retry-After"], retry_after)
+
+    def test_query_counts_for_anonymous_and_authenticated_users(self):
+        for url_name, _, _, service_name in ENDPOINTS:
+            with self.subTest(url_name=url_name):
+                with patch(
+                    f"weather.views.{service_name}",
+                    side_effect=_service_side_effect_for(service_name, self.city),
+                ):
+                    self.client.force_authenticate(user=None)
+                    with self.assertNumQueries(1):
+                        resp_anon = self.client.get(
+                            reverse(url_name),
+                            {"city": self.city.pk}
+                        )
+                    self.assertEqual(resp_anon.status_code, status.HTTP_200_OK)
+
+                    self.client.force_authenticate(user=self.user)
+                    with self.assertNumQueries(1):
+                        resp_auth = self.client.get(
+                            reverse(url_name),
+                            {"city": self.city.pk}
+                        )
+                    self.assertEqual(resp_auth.status_code, status.HTTP_200_OK)
+                    self.client.force_authenticate(user=None)
