@@ -7,6 +7,7 @@ from locations.models import City
 from weather.serializers import (
     WeatherQuerySerializer,
     CurrentWeatherSerializer,
+    ForecastWeatherSerializer
 )
 from weather.units import UNIT_LABELS, UnitSystem
 
@@ -220,3 +221,27 @@ class SerializerTests(NoNetworkMixin, TestCase):
         self.assertIsNone(data["wind"]["speed"])
         self.assertEqual(data["wind"]["direction"], 270)
         self.assertEqual(data["units"]["system"], "metric")
+
+    def test_forecast_serializer_converts_each_item_and_preserves_input(self):
+        original = _sample_forecast_payload()
+        snapshot = copy.deepcopy(original)
+
+        data = ForecastWeatherSerializer(
+            original, context={"units": UnitSystem.IMPERIAL}
+        ).data
+        self.assertEqual(original, snapshot)
+        self.assertEqual(len(data["items"]), 2)
+
+        first, second = data["items"]
+        self.assertEqual(first["temperature"]["current"], 50.0)
+        self.assertEqual(first["wind"]["speed"], 4.5)
+        self.assertEqual(first["wind"]["direction"], 120)
+
+        self.assertEqual(second["temperature"]["current"], 32.0)
+        self.assertEqual(second["wind"]["speed"], 13.4)
+        self.assertEqual(second["wind"]["direction"], 240)
+
+        self.assertEqual(
+            data["units"],
+            {"system": "imperial", **UNIT_LABELS[UnitSystem.IMPERIAL]},
+        )
