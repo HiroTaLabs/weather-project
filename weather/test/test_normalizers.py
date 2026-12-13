@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from django.test import SimpleTestCase
 
 from .base import NoNetworkMixin
+from weather.exceptions import ProviderBadResponse
 from weather.normalizers import (
     _to_iso_utc,
     normalize_current_weather,
@@ -105,3 +106,28 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
         self.assertIsNone(result["wind"]["direction"])
         self.assertIsNone(result["sun"]["sunrise"])
         self.assertIsNone(result["sun"]["sunset"])
+
+    def test_current_weather_invalid_payloads_raise_bad_response(self):
+        city = _make_city()
+        bad_cases = [
+            ("missing_weather", lambda d: d.pop("weather", None)),
+            ("empty_weather", lambda d: d.__setitem__("weather", [])),
+            ("missing_main", lambda d: d.pop("main", None)),
+            ("empty_main", lambda d: d.pop("main", [])),
+            ("wrong_type_main", lambda d: d.__setitem__("main", "not-a-dict")),
+            ("missing_temp", lambda d: d["main"].pop("temp", None)),
+            ("missing_dt", lambda d: d.pop("dt", None)),
+            ("missing_timezone", lambda d: d.pop("timezone", None)),
+            ("wrong_type_dt", lambda d: d.__setitem__("dt", "not-a-timestamp")),
+        ]
+
+        for label, mutate in bad_cases:
+            with self.subTest(case=label):
+                payload = copy.deepcopy(self.raw_current)
+                mutate(payload)
+                with self.assertRaises(ProviderBadResponse) as etx:
+                    normalize_current_weather(payload, city)
+                self.assertEqual(
+                    str(etx.exception),
+                    "Unexpected payload from weather provider"
+                )
