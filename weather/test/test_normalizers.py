@@ -131,3 +131,19 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
                     str(etx.exception),
                     "Unexpected payload from weather provider"
                 )
+
+    def test_cached_flag_passed_through(self):
+        city = _make_city()
+        res_true = normalize_current_weather(
+            copy.deepcopy(self.raw_current),
+            city,
+            cached=True
+        )
+        res_false = normalize_current_weather(
+            copy.deepcopy(self.raw_current),
+            city,
+            cached=False
+        )
+
+        self.assertTrue(res_true["source"]["cached"])
+        self.assertFalse(res_false["source"]["cached"])
