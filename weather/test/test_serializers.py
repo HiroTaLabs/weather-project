@@ -167,6 +167,11 @@ class SerializerTests(NoNetworkMixin, TestCase):
         self.assertFalse(invalid_units.is_valid())
         self.assertIn("units", invalid_units.errors)
 
+    def test_query_serializer_omitted_units_not_in_validated_data(self):
+        serializer = WeatherQuerySerializer(data={"city": self.city.pk})
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        self.assertNotIn("units", serializer.validated_data)
+
     def test_current_serializer_metric_vs_imperial_and_immutability(self):
         original = _sample_current_payload()
         snapshot = copy.deepcopy(original)
