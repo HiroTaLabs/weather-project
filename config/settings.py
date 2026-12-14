@@ -206,5 +206,17 @@ CACHES = {
 }
 
 # OPENWEATHER Settings
-
 OPENWEATHER_API_KEY = env("OPENWEATHER_API_KEY", default="")
+
+# CACHES Settings
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": env("REDIS_URL"),
+        "KEY_PREFIX": "weather_api",
+        "TIMEOUT": 1800,
+    }
+}
+
+WEATHER_CURRENT_CACHE_TTL = int(env("WEATHER_CURRENT_CACHE_TTL", default=1800))
+WEATHER_FORECAST_CACHE_TTL = int(env("WEATHER_FORECAST_CACHE_TTL", default=3600))
