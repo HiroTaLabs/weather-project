@@ -33,32 +33,32 @@ class ExceptionHandlerTests(APISimpleTestCase):
             (
                 ProviderTimeout("slow"),
                 status.HTTP_504_GATEWAY_TIMEOUT,
-                UpstreamTimeout.default_detail
+                UpstreamTimeout.default_detail,
             ),
             (
                 ProviderUnavailable("down"),
                 status.HTTP_503_SERVICE_UNAVAILABLE,
-                ServiceUnavailable.default_detail
+                ServiceUnavailable.default_detail,
             ),
             (
                 ProviderRateLimited("too many"),
                 status.HTTP_503_SERVICE_UNAVAILABLE,
-                ServiceUnavailable.default_detail
+                ServiceUnavailable.default_detail,
             ),
             (
                 ProviderAuthError("bad key"),
                 status.HTTP_502_BAD_GATEWAY,
-                UpstreamServiceError.default_detail
+                UpstreamServiceError.default_detail,
             ),
             (
                 ProviderBadResponse("bad response"),
                 status.HTTP_502_BAD_GATEWAY,
-                UpstreamServiceError.default_detail
+                UpstreamServiceError.default_detail,
             ),
             (
                 _UnknownProviderError("unknown"),
                 status.HTTP_502_BAD_GATEWAY,
-                UpstreamServiceError.default_detail
+                UpstreamServiceError.default_detail,
             ),
         ]
 
@@ -77,8 +77,7 @@ class ExceptionHandlerTests(APISimpleTestCase):
             with self.subTest(exc=type(exc).__name__):
                 response = custom_exception_handler(exc, {})
                 self.assertEqual(
-                    response.status_code,
-                    status.HTTP_503_SERVICE_UNAVAILABLE
+                    response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE
                 )
                 self.assertEqual(response["Retry-After"], "60")
 
@@ -105,7 +104,7 @@ class ExceptionHandlerTests(APISimpleTestCase):
     def test_non_provider_drf_errors_keep_status_and_add_status_code(self):
         for exc, expected_status in (
             (NotFound("missing"), status.HTTP_404_NOT_FOUND),
-            (NotAuthenticated("login required"), status.HTTP_401_UNAUTHORIZED)
+            (NotAuthenticated("login required"), status.HTTP_401_UNAUTHORIZED),
         ):
             with self.subTest(exc=type(exc).__name__):
                 response = custom_exception_handler(exc, {})

@@ -10,7 +10,7 @@ from .exceptions import (
     ProviderTimeout,
     ProviderUnavailable,
     ProviderBadResponse,
-    WeatherProviderError
+    WeatherProviderError,
 )
 
 __all__ = [
@@ -22,5 +22,5 @@ __all__ = [
     "ProviderTimeout",
     "ProviderUnavailable",
     "ProviderBadResponse",
-    "WeatherProviderError"
+    "WeatherProviderError",
 ]

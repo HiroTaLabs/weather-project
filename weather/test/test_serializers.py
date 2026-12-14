@@ -10,7 +10,7 @@ from locations.models import City
 from weather.serializers import (
     WeatherQuerySerializer,
     CurrentWeatherSerializer,
-    ForecastWeatherSerializer
+    ForecastWeatherSerializer,
 )
 from weather.units import UNIT_LABELS, UnitSystem
 

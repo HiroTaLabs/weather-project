@@ -14,7 +14,7 @@ class NoNetworkMixin:
         super().setUp()
         self._network_patcher = patch(
             "requests.Session.request",
-            side_effect=AssertionError("Unexpected network call in test")
+            side_effect=AssertionError("Unexpected network call in test"),
         )
         self._network_patcher.start()
         self.addCleanup(self._network_patcher.stop)

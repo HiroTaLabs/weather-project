@@ -11,7 +11,6 @@ from rest_framework.test import APIClient
 from locations.models import City
 from weather.client import get_weather_client
 
-
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 CURRENT_URL = "/api/weather/current/"
 FORECAST_URL = "/api/weather/forecast/"
@@ -89,8 +88,15 @@ class WeatherFlowTests(TestCase):
                 self.assertEqual(
                     set(data),
                     {
-                        "city", "observed_at", "condition", "temperature",
-                        "atmosphere", "wind", "sun", "source", "units",
+                        "city",
+                        "observed_at",
+                        "condition",
+                        "temperature",
+                        "atmosphere",
+                        "wind",
+                        "sun",
+                        "source",
+                        "units",
                     },
                 )
                 self.assertEqual(
@@ -105,11 +111,14 @@ class WeatherFlowTests(TestCase):
                 self.assertEqual(data["observed_at"], "2026-12-05T09:29:53Z")
                 self.assertEqual(data["condition"]["code"], 800)
                 self.assertEqual(data["temperature"], expected_temperatures)
-                self.assertEqual(data["atmosphere"], {
-                    "humidity": 64,
-                    "pressure": 1017,
-                    "visibility": 7641,
-                })
+                self.assertEqual(
+                    data["atmosphere"],
+                    {
+                        "humidity": 64,
+                        "pressure": 1017,
+                        "visibility": 7641,
+                    },
+                )
                 self.assertEqual(
                     data["wind"],
                     {"speed": expected_wind_speed, "direction": 314},
@@ -229,12 +238,16 @@ class WeatherFlowTests(TestCase):
             with self.subTest(error=label):
                 with patch(
                     "requests.Session.get",
-                    side_effect=provider_result
-                    if isinstance(provider_result, BaseException)
-                    else None,
-                    return_value=None
-                    if isinstance(provider_result, BaseException)
-                    else provider_result,
+                    side_effect=(
+                        provider_result
+                        if isinstance(provider_result, BaseException)
+                        else None
+                    ),
+                    return_value=(
+                        None
+                        if isinstance(provider_result, BaseException)
+                        else provider_result
+                    ),
                 ):
                     response = self.client.get(
                         CURRENT_URL,

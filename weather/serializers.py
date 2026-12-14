@@ -124,11 +124,16 @@ class ForecastWeatherSerializer(serializers.Serializer):
         system = self.context.get("units") or UnitSystem.METRIC
         data = super().to_representation(instance)
 
-        data["items"] = [{
-            **entry,
-            "temperature": _convert_temperatures(entry.get("temperature", {}), system),
-            "wind": _convert_wind(entry.get("wind", {}), system),
-        } for entry in data.get("items", [])]
+        data["items"] = [
+            {
+                **entry,
+                "temperature": _convert_temperatures(
+                    entry.get("temperature", {}), system
+                ),
+                "wind": _convert_wind(entry.get("wind", {}), system),
+            }
+            for entry in data.get("items", [])
+        ]
 
         data["units"] = _units_block(system)
 

@@ -40,9 +40,7 @@ class UnitConversionTests(SimpleTestCase):
         """Leave metric wind speeds unchanged and convert imperial ones."""
         self.assertEqual(convert_wind_speed(10, UnitSystem.METRIC), 10)
         self.assertAlmostEqual(
-            convert_wind_speed(10, UnitSystem.IMPERIAL),
-            22.3693629,
-            places=5
+            convert_wind_speed(10, UnitSystem.IMPERIAL), 22.3693629, places=5
         )
 
     def test_none_values_remain_none(self):
@@ -55,8 +53,7 @@ class UnitConversionTests(SimpleTestCase):
     def test_unit_system_members_and_labels(self):
         """Ensure every supported system has temperature and wind labels."""
         self.assertEqual(
-            {member.value for member in UNIT_LABELS},
-            {"metric", "imperial"}
+            {member.value for member in UNIT_LABELS}, {"metric", "imperial"}
         )
         for member in UnitSystem:
             with self.subTest(member=member):

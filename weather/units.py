@@ -4,7 +4,6 @@ The provider data is always stored and cached in metric units. Conversion
 happens only when a response is built, so one cached copy serves every user.
 """
 
-
 from django.db import models
 
 # Exact conversion factor used to convert meters per second to miles per hour.

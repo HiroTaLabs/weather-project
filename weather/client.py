@@ -32,7 +32,7 @@ class OpenWeatherClient:
         base_url: str = DEFAULT_BASE_URL,
         timeout: float | tuple[float, float] = (3.05, 5.0),
         max_retries: int = 1,
-        backoff_factor: float = 0.5
+        backoff_factor: float = 0.5,
     ) -> None:
         """Create a client and its retry-enabled HTTP session.
 
@@ -55,14 +55,11 @@ class OpenWeatherClient:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.session = self._build_session(
-            max_retries=max_retries,
-            backoff_factor=backoff_factor
+            max_retries=max_retries, backoff_factor=backoff_factor
         )
 
     def _build_session(
-        self,
-        max_retries: int,
-        backoff_factor: float
+        self, max_retries: int, backoff_factor: float
     ) -> requests.Session:
         """Build a session configured to retry transient server errors.
 
@@ -78,7 +75,7 @@ class OpenWeatherClient:
             total=max_retries,
             backoff_factor=backoff_factor,
             status_forcelist=(500, 502, 503, 504),
-            allowed_methods=("GET", ),
+            allowed_methods=("GET",),
             raise_on_status=False,
         )
         adapter = HTTPAdapter(max_retries=retry)

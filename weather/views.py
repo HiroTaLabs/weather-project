@@ -6,7 +6,7 @@ from rest_framework.views import APIView
 from .serializers import (
     CurrentWeatherSerializer,
     WeatherQuerySerializer,
-    ForecastWeatherSerializer
+    ForecastWeatherSerializer,
 )
 
 from .services import get_current_weather, get_forecast
@@ -47,6 +47,7 @@ class CurrentWeatherView(APIView):
         units: Optional ``metric`` or ``imperial``. Defaults to the user's
             profile preference, then metric.
     """
+
     permission_classes = [AllowAny]
 
     def get(self, request):

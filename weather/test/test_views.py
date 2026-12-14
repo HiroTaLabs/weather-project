@@ -30,14 +30,9 @@ ENDPOINTS = (
         "current-weather",
         "/api/weather/current/",
         CurrentWeatherView,
-        "get_current_weather"
+        "get_current_weather",
     ),
-    (
-        "forecast-weather",
-        "/api/weather/forecast/",
-        ForecastWeatherView,
-        "get_forecast"
-    ),
+    ("forecast-weather", "/api/weather/forecast/", ForecastWeatherView, "get_forecast"),
 )
 
 
@@ -192,7 +187,7 @@ class WeatherViewTests(NoNetworkMixin, TestCase):
                         "wind",
                         "sun",
                         "source",
-                        "units"
+                        "units",
                     }
                     if service_name == "get_current_weather"
                     else {"city", "items", "source", "units"}
@@ -235,20 +230,18 @@ class WeatherViewTests(NoNetworkMixin, TestCase):
                     # 1. Anonymous default -> metric (10.0)
                     r1 = self.client.get(reverse(url_name), {"city": self.city.pk})
                     self.assertEqual(r1.data["units"]["system"], "metric")
-                    self.assertEqual(self._extract_temperature_c(
-                        r1.data,
-                        service_name
-                    ), 10.0)
+                    self.assertEqual(
+                        self._extract_temperature_c(r1.data, service_name), 10.0
+                    )
 
                     # 2. Explicit units=imperial -> imperial (50.0)
                     r2 = self.client.get(
                         reverse(url_name), {"city": self.city.pk, "units": "imperial"}
                     )
                     self.assertEqual(r2.data["units"]["system"], "imperial")
-                    self.assertEqual(self._extract_temperature_c(
-                        r2.data,
-                        service_name
-                    ), 50.0)
+                    self.assertEqual(
+                        self._extract_temperature_c(r2.data, service_name), 50.0
+                    )
 
                     # 3. Profile F without units -> imperial (50.0)
                     self.client.force_authenticate(user=self.user)
@@ -258,20 +251,18 @@ class WeatherViewTests(NoNetworkMixin, TestCase):
 
                     r3 = self.client.get(reverse(url_name), {"city": self.city.pk})
                     self.assertEqual(r3.data["units"]["system"], "imperial")
-                    self.assertEqual(self._extract_temperature_c(
-                        r3.data,
-                        service_name
-                    ), 50.0)
+                    self.assertEqual(
+                        self._extract_temperature_c(r3.data, service_name), 50.0
+                    )
 
                     # 4. Profile F with explicit units=metric -> metric (10.0)
                     r4 = self.client.get(
                         reverse(url_name), {"city": self.city.pk, "units": "metric"}
                     )
                     self.assertEqual(r4.data["units"]["system"], "metric")
-                    self.assertEqual(self._extract_temperature_c(
-                        r4.data,
-                        service_name
-                    ), 10.0)
+                    self.assertEqual(
+                        self._extract_temperature_c(r4.data, service_name), 10.0
+                    )
 
                     # 5. Profile C without units -> metric (10.0)
                     self.profile.preferred_units = Profile.TemperatureUnit.CELSIUS
@@ -280,10 +271,9 @@ class WeatherViewTests(NoNetworkMixin, TestCase):
 
                     r5 = self.client.get(reverse(url_name), {"city": self.city.pk})
                     self.assertEqual(r5.data["units"]["system"], "metric")
-                    self.assertEqual(self._extract_temperature_c(
-                        r5.data,
-                        service_name
-                    ), 10.0)
+                    self.assertEqual(
+                        self._extract_temperature_c(r5.data, service_name), 10.0
+                    )
 
                     self.client.force_authenticate(user=None)
 
@@ -319,12 +309,10 @@ class WeatherViewTests(NoNetworkMixin, TestCase):
             for method_name in ("post", "put", "patch", "delete"):
                 with self.subTest(url_name=url_name, method=method_name):
                     resp = getattr(self.client, method_name)(
-                        url,
-                        {"city": self.city.pk}
+                        url, {"city": self.city.pk}
                     )
                     self.assertEqual(
-                        resp.status_code,
-                        status.HTTP_405_METHOD_NOT_ALLOWED
+                        resp.status_code, status.HTTP_405_METHOD_NOT_ALLOWED
                     )
 
     def test_provider_errors_map_through_real_url_without_leaking_secrets(self):
@@ -334,31 +322,32 @@ class WeatherViewTests(NoNetworkMixin, TestCase):
             (
                 ProviderTimeout(secret_msg),
                 status.HTTP_504_GATEWAY_TIMEOUT,
-                UpstreamTimeout.default_detail, None
+                UpstreamTimeout.default_detail,
+                None,
             ),
             (
                 ProviderUnavailable(secret_msg),
                 status.HTTP_503_SERVICE_UNAVAILABLE,
                 ServiceUnavailable.default_detail,
-                "60"
+                "60",
             ),
             (
                 ProviderRateLimited(secret_msg),
                 status.HTTP_503_SERVICE_UNAVAILABLE,
                 ServiceUnavailable.default_detail,
-                "60"
+                "60",
             ),
             (
                 ProviderAuthError(secret_msg),
                 status.HTTP_502_BAD_GATEWAY,
                 UpstreamServiceError.default_detail,
-                None
+                None,
             ),
             (
                 ProviderBadResponse(secret_msg),
                 status.HTTP_502_BAD_GATEWAY,
                 UpstreamServiceError.default_detail,
-                None
+                None,
             ),
         ]
 
@@ -367,8 +356,7 @@ class WeatherViewTests(NoNetworkMixin, TestCase):
                 with self.subTest(url_name=url_name, exc=type(exc).__name__):
                     with patch(f"weather.views.{service_name}", side_effect=exc):
                         resp = self.client.get(
-                            reverse(url_name),
-                            {"city": self.city.pk}
+                            reverse(url_name), {"city": self.city.pk}
                         )
 
                     self.assertEqual(resp.status_code, expected_status)
@@ -395,18 +383,14 @@ class WeatherViewTests(NoNetworkMixin, TestCase):
                     self.client.force_authenticate(user=None)
                     with self.assertNumQueries(1):
                         resp_anon = self.client.get(
-                            reverse(url_name),
-                            {"city": self.city.pk}
+                            reverse(url_name), {"city": self.city.pk}
                         )
                     self.assertEqual(resp_anon.status_code, status.HTTP_200_OK)
 
-                    self.client.credentials(
-                        HTTP_AUTHORIZATION=f"Bearer {token}"
-                    )
+                    self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
                     with self.assertNumQueries(3):
                         resp_auth = self.client.get(
-                            reverse(url_name),
-                            {"city": self.city.pk}
+                            reverse(url_name), {"city": self.city.pk}
                         )
                     self.assertEqual(resp_auth.status_code, status.HTTP_200_OK)
                     self.client.credentials()

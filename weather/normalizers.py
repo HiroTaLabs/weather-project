@@ -8,10 +8,11 @@ from .exceptions import ProviderBadResponse
 def _to_iso_utc(timestamp: int) -> str:
     """Convert a Unix timestamp to an ISO 8601 UTC string ending in ``Z``."""
     try:
-        return datetime.fromtimestamp(
-            timestamp,
-            tz=timezone.utc
-        ).isoformat().replace("+00:00", "Z")
+        return (
+            datetime.fromtimestamp(timestamp, tz=timezone.utc)
+            .isoformat()
+            .replace("+00:00", "Z")
+        )
     except (OverflowError, OSError) as exc:
         raise ValueError("Invalid timestamp") from exc
 
@@ -42,42 +43,42 @@ def normalize_current_weather(raw: dict, city, *, cached: bool = False) -> dict:
                 "id": city.id,
                 "name": city.name,
                 "country": city.country,
-                "timezone_offset": raw["timezone"]
-                },
+                "timezone_offset": raw["timezone"],
+            },
             "observed_at": _to_iso_utc(raw["dt"]),
             "condition": {
                 "code": weather_item["id"],
                 "main": weather_item["main"],
                 "description": weather_item["description"],
-                "icon": weather_item["icon"]
+                "icon": weather_item["icon"],
             },
             "temperature": {
                 "current": main["temp"],
                 "feels_like": main["feels_like"],
                 "min": main["temp_min"],
-                "max": main["temp_max"]
+                "max": main["temp_max"],
             },
             "atmosphere": {
-              "humidity": main["humidity"],
-              "pressure": main["pressure"],
-              "visibility": raw.get("visibility", None)
+                "humidity": main["humidity"],
+                "pressure": main["pressure"],
+                "visibility": raw.get("visibility", None),
             },
             "wind": {
                 "speed": wind.get("speed", None),
-                "direction": wind.get("deg", None)
+                "direction": wind.get("deg", None),
             },
             "sun": {
-                "sunrise": _to_iso_utc(
-                    sys_data["sunrise"]
-                ) if "sunrise" in sys_data else None,
-                "sunset": _to_iso_utc(
-                    sys_data["sunset"]
-                ) if "sunset" in sys_data else None
+                "sunrise": (
+                    _to_iso_utc(sys_data["sunrise"]) if "sunrise" in sys_data else None
+                ),
+                "sunset": (
+                    _to_iso_utc(sys_data["sunset"]) if "sunset" in sys_data else None
+                ),
             },
             "source": {
                 "provider": "OpenWeatherMap",
                 "cached": cached,
-            }
+            },
         }
     except (KeyError, IndexError, TypeError, ValueError):
         raise ProviderBadResponse("Unexpected payload from weather provider") from None
@@ -116,34 +117,36 @@ def normalize_forecast(raw: dict, city, *, cached: bool = False) -> dict:
             rain_mm = entry.get("rain", {}).get("3h", 0.0) or 0.0
             snow_mm = entry.get("snow", {}).get("3h", 0.0) or 0.0
 
-            items.append({
-                "timestamp": _to_iso_utc(entry["dt"]),
-                "condition": {
-                    "code": weather_item["id"],
-                    "main": weather_item["main"],
-                    "description": weather_item["description"],
-                    "icon": weather_item["icon"]
-                },
-                "temperature": {
-                    "current": main["temp"],
-                    "feels_like": main["feels_like"],
-                    "min": main["temp_min"],
-                    "max": main["temp_max"]
-                },
-                "atmosphere": {
-                    "humidity": main["humidity"],
-                    "pressure": main["pressure"],
-                    "visibility": entry.get("visibility", None),
-                    "rain_mm": round(rain_mm, 2),
-                    "snow_mm": round(snow_mm, 2)
-                },
-                "wind": {
-                    "speed": wind.get("speed", None),
-                    "direction": wind.get("deg", None)
-                },
-                "precipitation_probability": entry.get("pop", 0.0),
-                "precipitation_mm": round(rain_mm + snow_mm, 2),
-            })
+            items.append(
+                {
+                    "timestamp": _to_iso_utc(entry["dt"]),
+                    "condition": {
+                        "code": weather_item["id"],
+                        "main": weather_item["main"],
+                        "description": weather_item["description"],
+                        "icon": weather_item["icon"],
+                    },
+                    "temperature": {
+                        "current": main["temp"],
+                        "feels_like": main["feels_like"],
+                        "min": main["temp_min"],
+                        "max": main["temp_max"],
+                    },
+                    "atmosphere": {
+                        "humidity": main["humidity"],
+                        "pressure": main["pressure"],
+                        "visibility": entry.get("visibility", None),
+                        "rain_mm": round(rain_mm, 2),
+                        "snow_mm": round(snow_mm, 2),
+                    },
+                    "wind": {
+                        "speed": wind.get("speed", None),
+                        "direction": wind.get("deg", None),
+                    },
+                    "precipitation_probability": entry.get("pop", 0.0),
+                    "precipitation_mm": round(rain_mm + snow_mm, 2),
+                }
+            )
         return {
             "city": {
                 "id": city.id,
@@ -151,19 +154,23 @@ def normalize_forecast(raw: dict, city, *, cached: bool = False) -> dict:
                 "country": city.country,
                 "timezone_offset": timezone_offset,
                 "sun": {
-                    "sunrise": _to_iso_utc(
-                        raw_city["sunrise"]
-                    ) if "sunrise" in raw_city else None,
-                    "sunset": _to_iso_utc(
-                        raw_city["sunset"]
-                    ) if "sunset" in raw_city else None
-                }
+                    "sunrise": (
+                        _to_iso_utc(raw_city["sunrise"])
+                        if "sunrise" in raw_city
+                        else None
+                    ),
+                    "sunset": (
+                        _to_iso_utc(raw_city["sunset"])
+                        if "sunset" in raw_city
+                        else None
+                    ),
+                },
             },
             "items": items,
             "source": {
                 "provider": "OpenWeatherMap",
                 "cached": cached,
-            }
+            },
         }
 
     except (KeyError, IndexError, TypeError, ValueError):

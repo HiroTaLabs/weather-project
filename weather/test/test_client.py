@@ -218,7 +218,7 @@ class OpenWeatherClientTests(NoNetworkMixin, SimpleTestCase):
 
     @override_settings(OPENWEATHER_API_KEY="")
     def test_missing_api_key_in_settings_raises_auth_error_without_caching_failure(
-        self
+        self,
     ):
         """Raise for missing configuration and recover when a key is supplied."""
         with self.assertRaises(ProviderAuthError):

@@ -10,7 +10,7 @@ from weather.exceptions import ProviderBadResponse
 from weather.normalizers import (
     _to_iso_utc,
     normalize_current_weather,
-    normalize_forecast
+    normalize_forecast,
 )
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
@@ -57,7 +57,7 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
                 "id": 999,
                 "name": "Custom DB Tehran",
                 "country": "IR",
-                "timezone_offset": raw["timezone"]
+                "timezone_offset": raw["timezone"],
             },
         )
         self.assertTrue(result["observed_at"].endswith("Z"))
@@ -91,8 +91,7 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
             },
         )
         self.assertEqual(
-            result["source"],
-            {"provider": "OpenWeatherMap", "cached": False}
+            result["source"], {"provider": "OpenWeatherMap", "cached": False}
         )
         self.assertEqual(result["sun"]["sunrise"], _to_iso_utc(raw["sys"]["sunrise"]))
         self.assertEqual(result["sun"]["sunset"], _to_iso_utc(raw["sys"]["sunset"]))
@@ -157,22 +156,17 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
                 with self.assertRaises(ProviderBadResponse) as etx:
                     normalize_current_weather(payload, city)
                 self.assertEqual(
-                    str(etx.exception),
-                    "Unexpected payload from weather provider"
+                    str(etx.exception), "Unexpected payload from weather provider"
                 )
 
     def test_cached_flag_passed_through(self):
         """Preserve the caller's cache status in normalized source metadata."""
         city = _make_city()
         res_true = normalize_current_weather(
-            copy.deepcopy(self.raw_current),
-            city,
-            cached=True
+            copy.deepcopy(self.raw_current), city, cached=True
         )
         res_false = normalize_current_weather(
-            copy.deepcopy(self.raw_current),
-            city,
-            cached=False
+            copy.deepcopy(self.raw_current), city, cached=False
         )
 
         self.assertTrue(res_true["source"]["cached"])
@@ -224,13 +218,14 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
             "list": [
                 {
                     "dt": 1733386800,
-                    "weather": [{
-                        "id": 500,
-                        "main": "Rain",
-                        "description":
-                        "light rain",
-                        "icon": "10d"
-                    }],
+                    "weather": [
+                        {
+                            "id": 500,
+                            "main": "Rain",
+                            "description": "light rain",
+                            "icon": "10d",
+                        }
+                    ],
                     "main": {
                         "temp": 12.0,
                         "feels_like": 11.0,
@@ -238,7 +233,7 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
                         "max": 13.0,
                         "temp_max": 13.0,
                         "humidity": 70,
-                        "pressure": 1012
+                        "pressure": 1012,
                     },
                     "rain": {"3h": 1.236},
                     "snow": {"3h": None},
@@ -246,19 +241,22 @@ class NormalizerTests(NoNetworkMixin, SimpleTestCase):
                 },
                 {
                     "dt": 1733397600,
-                    "weather": [{
-                        "id": 800,
-                        "main": "Clear",
-                        "description": "clear sky",
-                        "icon": "01d"
-                    }],
+                    "weather": [
+                        {
+                            "id": 800,
+                            "main": "Clear",
+                            "description": "clear sky",
+                            "icon": "01d",
+                        }
+                    ],
                     "main": {
                         "temp": 14.0,
                         "feels_like": 14.0,
-                        "temp_min": 13.0, "max": 15.0,
+                        "temp_min": 13.0,
+                        "max": 15.0,
                         "temp_max": 15.0,
                         "humidity": 50,
-                        "pressure": 1016
+                        "pressure": 1016,
                     },
                 },
             ],
