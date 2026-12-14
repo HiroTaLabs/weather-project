@@ -180,6 +180,15 @@ class OpenWeatherClientTests(NoNetworkMixin, SimpleTestCase):
         self.assertEqual(tuple(sorted(retry.status_forcelist)), (500, 502, 503, 504))
         self.assertEqual(set(retry.allowed_methods), {"GET"})
 
+    def test_default_timeout_and_retry_limit(self):
+        """Use bounded connect/read timeouts and at most one retry by default."""
+        client = OpenWeatherClient(api_key="test-key")
+        self.addCleanup(client.close)
+
+        adapter = client.session.get_adapter("https://api.openweathermap.org")
+        self.assertEqual(client.timeout, (3.05, 5.0))
+        self.assertEqual(adapter.max_retries.total, 1)
+
     def test_context_manager_and_repeated_close(self):
         """Close the session on context exit and allow repeated close calls."""
         client = OpenWeatherClient(api_key="test-key")
