@@ -7,10 +7,13 @@ from .exceptions import ProviderBadResponse
 
 def _to_iso_utc(timestamp: int) -> str:
     """Convert a Unix timestamp to an ISO 8601 UTC string ending in ``Z``."""
-    return datetime.fromtimestamp(
-        timestamp,
-        tz=timezone.utc
-    ).isoformat().replace("+00:00", "Z")
+    try:
+        return datetime.fromtimestamp(
+            timestamp,
+            tz=timezone.utc
+        ).isoformat().replace("+00:00", "Z")
+    except (OverflowError, OSError) as exc:
+        raise ValueError("Invalid timestamp") from exc
 
 
 def normalize_current_weather(raw: dict, city, *, cached: bool = False) -> dict:
