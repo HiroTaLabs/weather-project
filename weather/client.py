@@ -30,8 +30,8 @@ class OpenWeatherClient:
         self,
         api_key: str,
         base_url: str = DEFAULT_BASE_URL,
-        timeout: float = 5.0,
-        max_retries: int = 3,
+        timeout: float | tuple[float, float] = (3.05, 5.0),
+        max_retries: int = 1,
         backoff_factor: float = 0.5
     ) -> None:
         """Create a client and its retry-enabled HTTP session.
@@ -39,8 +39,10 @@ class OpenWeatherClient:
         Args:
             api_key: OpenWeatherMap API key; must not be empty.
             base_url: Provider API root, useful to override in tests.
-            timeout: Maximum seconds to wait for an individual HTTP request.
-            max_retries: Maximum retry attempts for eligible server errors.
+            timeout: Connect/read timeout in seconds. A float applies the same
+                timeout to both; a tuple sets them separately.
+            max_retries: Maximum retry attempts for eligible server errors;
+                defaults to one retry to limit upstream waiting time.
             backoff_factor: Exponential backoff factor between retry attempts.
 
         Raises:
