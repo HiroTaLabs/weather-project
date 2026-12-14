@@ -68,6 +68,6 @@ def convert_wind_speed(meters_per_second, system):
         Wind speed in m/s for metric, mph for imperial, or ``None`` when the
         input is unavailable.
     """
-    if meters_per_second is None or system == UnitSystem.METRIC:
+    if meters_per_second is None or system != UnitSystem.IMPERIAL:
         return meters_per_second
     return ms_to_mph(meters_per_second)
