@@ -54,10 +54,12 @@ def _units_block(system):
 
 
 class WeatherQuerySerializer(serializers.Serializer):
-    """Validate a current-weather request's city and preferred unit system.
+    """Validate a weather request's city and optional unit-system override.
 
-    ``city`` is a required database primary key. ``units`` may be ``metric``
-    or ``imperial`` and defaults to metric when omitted.
+    Used by both current-weather and forecast endpoints. ``city`` is a required
+    database primary key. ``units`` may be ``metric`` or ``imperial``; when it
+    is omitted, the view uses the authenticated user's profile preference and
+    falls back to metric if no preference is available.
     """
 
     city = serializers.PrimaryKeyRelatedField(queryset=City.objects.all())
