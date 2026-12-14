@@ -100,8 +100,9 @@ def normalize_forecast(raw: dict, city, *, cached: bool = False) -> dict:
         source metadata. Measurements remain in metric units for conversion
         when the API response is serialized.
 
-        Each forecast item includes its UTC timestamp, conditions,
-        temperature, atmosphere, wind, precipitation, and sun information.
+        Each forecast item includes its UTC timestamp, conditions, temperature,
+        atmosphere, wind, and precipitation. Sunrise and sunset are normalized
+        once in the city's ``sun`` block.
     """
     try:
         raw_city = raw["city"]
