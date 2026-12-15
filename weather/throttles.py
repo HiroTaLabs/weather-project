@@ -1,3 +1,4 @@
+from rest_framework import throttling
 from ipware import get_client_ip
 from django.conf import settings
 
@@ -16,3 +17,19 @@ def _resolve_client_ip(request):
     )
 
     return client_ip or peer
+
+
+class WeatherAnonThrottle(throttling.SimpleRateThrottle):
+    scope = "weather_anon"
+
+    def get_cache_key(self, request, view):
+        user = getattr(request, "user", None)
+
+        if user is not None and user.is_authenticated:
+            return None
+
+        ident = _resolve_client_ip(request)
+        if not ident:
+            return None
+
+        return self.cache_format % {"scope": self.scope, "ident": ident}
