@@ -38,6 +38,7 @@ class WeatherFlowTests(TestCase):
     def setUp(self):
         """Create a city and load provider fixtures used in full-stack requests."""
         super().setUp()
+        cache.clear()
         get_weather_client.cache_clear()
         self.addCleanup(self._close_and_clear_weather_client)
         self.client = APIClient()
@@ -52,6 +53,9 @@ class WeatherFlowTests(TestCase):
         cache.delete(f"weather:forecast:city:{self.city.pk}:v1")
         self.current_payload = _load_fixture("current_weather.json")
         self.forecast_payload = _load_fixture("forecast.json")
+
+    def tearDown(self):
+        cache.clear()
 
     @staticmethod
     def _close_and_clear_weather_client():
