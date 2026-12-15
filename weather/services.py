@@ -72,6 +72,14 @@ def get_forecast(city):
         ProviderRateLimited: If the provider rate limit is reached.
         ProviderBadResponse: If the provider response is invalid.
     """
-    raw = get_weather_client().get_forecast(lat=city.lat, lon=city.lon)
+    key = _forecast_cache_key(city.id, 1)
+    cached = cache.get(key)
 
-    return normalize_forecast(raw, city)
+    if cached is not None:
+        return _with_cached_flag(cached, cached=True)
+
+    raw = get_weather_client().get_forecast(lat=city.lat, lon=city.lon)
+    normalized = normalize_forecast(raw, city)
+    cache.set(key, normalized, timeout=FORECAST_CACHE_TTL)
+
+    return _with_cached_flag(normalized, cached=False)
