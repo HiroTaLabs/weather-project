@@ -1,4 +1,5 @@
 from unittest.mock import patch
+from django.core.cache import cache
 
 
 class NoNetworkMixin:
@@ -18,3 +19,4 @@ class NoNetworkMixin:
         )
         self._network_patcher.start()
         self.addCleanup(self._network_patcher.stop)
+        self.addCleanup(cache.clear)
