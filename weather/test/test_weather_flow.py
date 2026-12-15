@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import requests
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -47,6 +48,8 @@ class WeatherFlowTests(TestCase):
             lat=35.6892,
             lon=51.389,
         )
+        cache.delete(f"weather:current:city:{self.city.pk}:v1")
+        cache.delete(f"weather:forecast:city:{self.city.pk}:v1")
         self.current_payload = _load_fixture("current_weather.json")
         self.forecast_payload = _load_fixture("forecast.json")
 
@@ -132,7 +135,10 @@ class WeatherFlowTests(TestCase):
                 )
                 self.assertEqual(
                     data["source"],
-                    {"provider": "OpenWeatherMap", "cached": False},
+                    {
+                        "provider": "OpenWeatherMap",
+                        "cached": system == "imperial",
+                    },
                 )
                 self.assertEqual(
                     data["units"],
@@ -142,22 +148,25 @@ class WeatherFlowTests(TestCase):
                         "wind_speed": "m/s" if system == "metric" else "mph",
                     },
                 )
-                provider_get.assert_called_once()
-                request_url = provider_get.call_args.args[0]
-                request_params = provider_get.call_args.kwargs["params"]
-                self.assertEqual(
-                    request_url,
-                    "https://api.openweathermap.org/data/2.5/weather",
-                )
-                self.assertEqual(
-                    request_params,
-                    {
-                        "lat": self.city.lat,
-                        "lon": self.city.lon,
-                        "units": "metric",
-                        "appid": "flow-test-api-key",
-                    },
-                )
+                if system == "metric":
+                    provider_get.assert_called_once()
+                    request_url = provider_get.call_args.args[0]
+                    request_params = provider_get.call_args.kwargs["params"]
+                    self.assertEqual(
+                        request_url,
+                        "https://api.openweathermap.org/data/2.5/weather",
+                    )
+                    self.assertEqual(
+                        request_params,
+                        {
+                            "lat": self.city.lat,
+                            "lon": self.city.lon,
+                            "units": "metric",
+                            "appid": "flow-test-api-key",
+                        },
+                    )
+                else:
+                    provider_get.assert_not_called()
 
     def test_forecast_full_flow_metric_and_imperial(self):
         """Normalize and serialize all forecast entries, including city sun data."""
@@ -208,22 +217,28 @@ class WeatherFlowTests(TestCase):
                 )
                 self.assertEqual(
                     data["source"],
-                    {"provider": "OpenWeatherMap", "cached": False},
-                )
-                provider_get.assert_called_once()
-                self.assertEqual(
-                    provider_get.call_args.args[0],
-                    "https://api.openweathermap.org/data/2.5/forecast",
-                )
-                self.assertEqual(
-                    provider_get.call_args.kwargs["params"],
                     {
-                        "lat": self.city.lat,
-                        "lon": self.city.lon,
-                        "units": "metric",
-                        "appid": "flow-test-api-key",
+                        "provider": "OpenWeatherMap",
+                        "cached": system == "imperial",
                     },
                 )
+                if system == "metric":
+                    provider_get.assert_called_once()
+                    self.assertEqual(
+                        provider_get.call_args.args[0],
+                        "https://api.openweathermap.org/data/2.5/forecast",
+                    )
+                    self.assertEqual(
+                        provider_get.call_args.kwargs["params"],
+                        {
+                            "lat": self.city.lat,
+                            "lon": self.city.lon,
+                            "units": "metric",
+                            "appid": "flow-test-api-key",
+                        },
+                    )
+                else:
+                    provider_get.assert_not_called()
 
     def test_provider_failures_map_to_api_statuses(self):
         """Map provider auth, rate-limit, server, and timeout errors at the URL."""
