@@ -11,6 +11,7 @@ from .serializers import (
 
 from .services import get_current_weather, get_forecast
 from .units import UnitSystem
+from weather.throttles import WeatherAnonThrottle, WeatherUserThrottle
 
 from accounts.models import Profile
 
@@ -49,6 +50,7 @@ class CurrentWeatherView(APIView):
     """
 
     permission_classes = [AllowAny]
+    throttle_classes = [WeatherAnonThrottle, WeatherUserThrottle]
 
     def get(self, request):
         """Validate the query, fetch normalized weather, and build the response."""
@@ -78,6 +80,7 @@ class ForecastWeatherView(APIView):
     """
 
     permission_classes = [AllowAny]
+    throttle_classes = [WeatherAnonThrottle, WeatherUserThrottle]
 
     def get(self, request):
         """Validate the query, fetch normalized forecast, and build the response."""
