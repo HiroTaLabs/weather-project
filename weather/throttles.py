@@ -9,7 +9,7 @@ def _resolve_client_ip(request):
     peer = request.META.get("REMOTE_ADDR")
 
     if not trusted_proxies or peer not in trusted_proxies:
-        return peer or super().get_ident(request)
+        return peer
 
     client_ip, _ = get_client_ip(
         request,
