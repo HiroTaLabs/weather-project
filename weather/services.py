@@ -1,6 +1,8 @@
 """Application services that fetch and normalize weather data."""
 
+import copy
 from django.conf import settings
+
 from .client import get_weather_client
 from .normalizers import normalize_current_weather, normalize_forecast
 
@@ -14,6 +16,13 @@ def _current_cache_key(city_id: int, version: int) -> str:
 
 def _forecast_cache_key(city_id: int, version: int) -> str:
     return f"weather:forecast:city:{city_id}:v{version}"
+
+
+def _with_cached_flag(payload: dict, cached: bool) -> dict:
+    copied = copy.deepcopy(payload)
+    copied.setdefault("source", {})
+    copied["source"]["cached"] = cached
+    return copied
 
 
 def get_current_weather(city):
