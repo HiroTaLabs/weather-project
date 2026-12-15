@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import resolve, reverse
 
@@ -141,6 +142,7 @@ class WeatherViewTests(NoNetworkMixin, TestCase):
     def setUp(self):
         """Create a city, user, profile, and API client for each test."""
         super().setUp()
+        cache.clear()
         self.client = APIClient()
         self.city = City.objects.create(
             geoname_id=112931,
@@ -155,6 +157,9 @@ class WeatherViewTests(NoNetworkMixin, TestCase):
             password="strong-password-123",
         )
         self.profile, _ = Profile.objects.get_or_create(user=self.user)
+
+    def tearDown(self):
+        cache.clear()
 
     def test_url_names_reverse_and_resolve(self):
         """Ensure public URL names point to the expected view classes."""
