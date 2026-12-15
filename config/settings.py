@@ -196,15 +196,6 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
 }
 
-# CACHE settings
-
-CACHES = {
-    "default": {
-        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-        "LOCATION": "weather-cache",
-    }
-}
-
 # OPENWEATHER Settings
 OPENWEATHER_API_KEY = env("OPENWEATHER_API_KEY", default="")
 
