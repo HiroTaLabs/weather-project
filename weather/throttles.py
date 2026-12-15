@@ -1,0 +1,18 @@
+from ipware import get_client_ip
+from django.conf import settings
+
+
+def _resolve_client_ip(request):
+    trusted_proxies = getattr(settings, "IPWARE_TRUSTED_PROXY_IPS", [])
+    peer = request.META.get("REMOTE_ADDR")
+
+    if not trusted_proxies or peer not in trusted_proxies:
+        return peer or super().get_ident(request)
+
+    client_ip, _ = get_client_ip(
+        request,
+        proxy_trusted_ips=trusted_proxies,
+        strict=True
+    )
+
+    return client_ip or peer
