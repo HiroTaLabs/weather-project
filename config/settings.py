@@ -204,7 +204,7 @@ OPENWEATHER_API_KEY = env("OPENWEATHER_API_KEY", default="")
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
-        "LOCATION": env("REDIS_URL"),
+        "LOCATION": env("REDIS_URL", default="redis://127.0.0.1:6379/1"),
         "KEY_PREFIX": "weather_api",
         "TIMEOUT": 1800,
     }
