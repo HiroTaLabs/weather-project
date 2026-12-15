@@ -1,6 +1,8 @@
 from rest_framework import throttling
+from rest_framework.settings import api_settings
 from ipware import get_client_ip
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 
 
 def _resolve_client_ip(request):
@@ -22,8 +24,16 @@ def _resolve_client_ip(request):
 
 class WeatherAnonThrottle(throttling.SimpleRateThrottle):
     """Rate-limit anonymous requests per client IP."""
-    rate = "30/minute"
     scope = "weather_anon"
+
+    def get_rate(self):
+        """Read this scope from the current DRF settings at initialization."""
+        try:
+            return api_settings.DEFAULT_THROTTLE_RATES[self.scope]
+        except KeyError:
+            raise ImproperlyConfigured(
+                f"No default throttle rate set for {self.scope!r}"
+            ) from None
 
     def get_cache_key(self, request, view):
         user = getattr(request, "user", None)
@@ -40,5 +50,13 @@ class WeatherAnonThrottle(throttling.SimpleRateThrottle):
 
 class WeatherUserThrottle(throttling.UserRateThrottle):
     """Rate-limit authenticated requests per user account."""
-    rate = "120/minute"
     scope = "weather_user"
+
+    def get_rate(self):
+        """Read this scope from the current DRF settings at initialization."""
+        try:
+            return api_settings.DEFAULT_THROTTLE_RATES[self.scope]
+        except KeyError:
+            raise ImproperlyConfigured(
+                f"No default throttle rate set for {self.scope!r}"
+            ) from None
