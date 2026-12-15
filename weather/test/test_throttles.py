@@ -2,8 +2,10 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.test import override_settings
+from django.urls import reverse
+from rest_framework import status
 from rest_framework.test import APITestCase
-
 from .base import NoNetworkMixin
 
 from locations.models import City
@@ -11,19 +13,17 @@ from locations.models import City
 User = get_user_model()
 
 
-class WeatherThrottleTests(APITestCase, NoNetworkMixin):
+class WeatherThrottleTests(NoNetworkMixin, APITestCase):
     def setUp(self):
         super().setUp()
         cache.clear()
 
-        self.addCleanup(self._network_patcher.stop)
-        self.addCleanup(cache.clear)
-
         self.city = City.objects.create(
+            geoname_id=112931,
             name="Tehran",
             country="IR",
-            lat=35.6892,
-            lon=51.3890,
+            lat=35.69439,
+            lon=51.42151,
         )
         self.user = User.objects.create_user(
             username="weather_user",
@@ -90,3 +90,34 @@ class WeatherThrottleTests(APITestCase, NoNetworkMixin):
 
     def tearDown(self):
         cache.clear()
+
+    @override_settings(
+        REST_FRAMEWORK={
+            "DEFAULT_AUTHENTICATION_CLASSES": [
+                "rest_framework_simplejwt.authentication.JWTAuthentication",
+                "rest_framework.authentication.SessionAuthentication",
+            ],
+            "EXCEPTION_HANDLER": (
+                "weather.exceptions.exception_handler.custom_exception_handler"
+            ),
+            "DEFAULT_THROTTLE_RATES": {
+                "weather_anon": "2/minute",
+                "weather_user": "5/minute",
+            },
+        }
+    )
+    def test_anonymous_user_is_throttled_with_retry_after(self):
+        for url_name in ("current-weather", "forecast-weather"):
+            with self.subTest(url_name=url_name):
+                cache.clear()
+                url = reverse(url_name)
+
+                for _ in range(2):
+                    resp = self.client.get(url, {"city": self.city.id})
+                    self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+                throttled = self.client.get(url, {"city": self.city.id})
+                self.assertEqual(
+                    throttled.status_code, status.HTTP_429_TOO_MANY_REQUESTS
+                )
+                self.assertIn("Retry-After", throttled)
