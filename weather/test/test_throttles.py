@@ -154,3 +154,36 @@ class WeatherThrottleTests(NoNetworkMixin, APITestCase):
 
         fourth = self.client.get(url, {"city": self.city.id})
         self.assertEqual(fourth.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    @override_settings(
+        IPWARE_TRUSTED_PROXY_IPS=[],
+        REST_FRAMEWORK={
+            "DEFAULT_AUTHENTICATION_CLASSES": [
+                "rest_framework_simplejwt.authentication.JWTAuthentication",
+                "rest_framework.authentication.SessionAuthentication",
+            ],
+            "EXCEPTION_HANDLER": (
+                "weather.exceptions.exception_handler.custom_exception_handler"
+            ),
+            "DEFAULT_THROTTLE_RATES": {
+                "weather_anon": "1/minute",
+                "weather_user": "10/minute",
+            },
+        },
+    )
+    def test_untrusted_x_forwarded_for_does_not_bypass_ip_throttle(self):
+        url = reverse("current-weather")
+
+        r1 = self.client.get(
+            url,
+            {"city": self.city.id},
+            HTTP_X_FORWARDED_FOR="198.51.100.10",
+        )
+        r2 = self.client.get(
+            url,
+            {"city": self.city.id},
+            HTTP_X_FORWARDED_FOR="198.51.100.11",
+        )
+
+        self.assertEqual(r1.status_code, status.HTTP_200_OK)
+        self.assertEqual(r2.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
