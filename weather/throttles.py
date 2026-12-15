@@ -4,6 +4,7 @@ from django.conf import settings
 
 
 def _resolve_client_ip(request):
+    """Extract client IP safely, trusting forwarding headers only from known proxies."""
     trusted_proxies = getattr(settings, "IPWARE_TRUSTED_PROXY_IPS", [])
     peer = request.META.get("REMOTE_ADDR")
 
@@ -20,6 +21,7 @@ def _resolve_client_ip(request):
 
 
 class WeatherAnonThrottle(throttling.SimpleRateThrottle):
+    """Rate-limit anonymous requests per client IP."""
     rate = "30/minute"
     scope = "weather_anon"
 
@@ -37,5 +39,6 @@ class WeatherAnonThrottle(throttling.SimpleRateThrottle):
 
 
 class WeatherUserThrottle(throttling.UserRateThrottle):
+    """Rate-limit authenticated requests per user account."""
     rate = "120/minute"
     scope = "weather_user"
