@@ -2,6 +2,7 @@
 
 import copy
 from django.conf import settings
+from django.core.cache import cache
 
 from .client import get_weather_client
 from .normalizers import normalize_current_weather, normalize_forecast
@@ -41,9 +42,18 @@ def get_current_weather(city):
         ProviderRateLimited: If the provider rate limit is reached.
         ProviderBadResponse: If the provider response is invalid.
     """
-    raw = get_weather_client().get_current_weather(lat=city.lat, lon=city.lon)
+    key = _current_cache_key(city.id, 1)
+    cached = cache.get(key)
 
-    return normalize_current_weather(raw, city)
+    if cached is not None:
+        return _with_cached_flag(cached, cached=True)
+
+    raw = get_weather_client().get_current_weather(lat=city.lat, lon=city.lon)
+    normalize = normalize_current_weather(raw, city)
+
+    cache.set(key, raw, timeout=CURRENT_CACHE_TTL)
+
+    return _with_cached_flag(normalize, cached=False)
 
 
 def get_forecast(city):
