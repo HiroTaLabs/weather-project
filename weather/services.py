@@ -49,11 +49,11 @@ def get_current_weather(city):
         return _with_cached_flag(cached, cached=True)
 
     raw = get_weather_client().get_current_weather(lat=city.lat, lon=city.lon)
-    normalize = normalize_current_weather(raw, city)
+    normalized = normalize_current_weather(raw, city)
 
-    cache.set(key, raw, timeout=CURRENT_CACHE_TTL)
+    cache.set(key, normalized, timeout=CURRENT_CACHE_TTL)
 
-    return _with_cached_flag(normalize, cached=False)
+    return _with_cached_flag(normalized, cached=False)
 
 
 def get_forecast(city):
