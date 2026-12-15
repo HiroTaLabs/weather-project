@@ -20,10 +20,16 @@ class WeatherServiceTests(SimpleTestCase):
 
     def setUp(self):
         """Set up a coordinate-bearing city and mocked provider client."""
-        self.city = SimpleNamespace(lat=35.6892, lon=51.3890)
+        self.city = SimpleNamespace(id=112931, lat=35.6892, lon=51.3890)
         self.client = Mock()
         self.client.get_current_weather.return_value = {"kind": "current-raw"}
         self.client.get_forecast.return_value = {"kind": "forecast-raw"}
+        self.cache_get_patcher = patch("weather.services.cache.get", return_value=None)
+        self.cache_get_patcher.start()
+        self.addCleanup(self.cache_get_patcher.stop)
+        self.cache_set_patcher = patch("weather.services.cache.set")
+        self.cache_set_patcher.start()
+        self.addCleanup(self.cache_set_patcher.stop)
         self.client_factory_patcher = patch(
             "weather.services.get_weather_client",
             return_value=self.client,
@@ -40,7 +46,10 @@ class WeatherServiceTests(SimpleTestCase):
         ) as normalize:
             result = services.get_current_weather(self.city)
 
-        self.assertIs(result, expected)
+        self.assertEqual(
+            result,
+            {"kind": "normalized-current", "source": {"cached": False}},
+        )
         self.client_factory.assert_called_once_with()
         self.client.get_current_weather.assert_called_once_with(
             lat=self.city.lat,
@@ -57,7 +66,10 @@ class WeatherServiceTests(SimpleTestCase):
         ) as normalize:
             result = services.get_forecast(self.city)
 
-        self.assertIs(result, expected)
+        self.assertEqual(
+            result,
+            {"kind": "normalized-forecast", "source": {"cached": False}},
+        )
         self.client_factory.assert_called_once_with()
         self.client.get_forecast.assert_called_once_with(
             lat=self.city.lat,
