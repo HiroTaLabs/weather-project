@@ -1,7 +1,19 @@
 """Application services that fetch and normalize weather data."""
 
+from django.conf import settings
 from .client import get_weather_client
 from .normalizers import normalize_current_weather, normalize_forecast
+
+CURRENT_CACHE_TTL = getattr(settings, "WEATHER_CURRENT_CACHE_TTL", 1800)
+FORECAST_CACHE_TTL = getattr(settings, "WEATHER_FORECAST_CACHE_TTL", 3600)
+
+
+def _current_cache_key(city_id: int, version: int) -> str:
+    return f"weather:current:city:{city_id}:v{version}"
+
+
+def _forecast_cache_key(city_id: int, version: int) -> str:
+    return f"weather:forecast:city:{city_id}:v{version}"
 
 
 def get_current_weather(city):
