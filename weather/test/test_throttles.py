@@ -121,3 +121,36 @@ class WeatherThrottleTests(NoNetworkMixin, APITestCase):
                     throttled.status_code, status.HTTP_429_TOO_MANY_REQUESTS
                 )
                 self.assertIn("Retry-After", throttled)
+
+    @override_settings(
+        REST_FRAMEWORK={
+            "DEFAULT_AUTHENTICATION_CLASSES": [
+                "rest_framework_simplejwt.authentication.JWTAuthentication",
+                "rest_framework.authentication.SessionAuthentication",
+            ],
+            "EXCEPTION_HANDLER": (
+                "weather.exceptions.exception_handler.custom_exception_handler"
+            ),
+            "DEFAULT_THROTTLE_RATES": {
+                "weather_anon": "1/minute",
+                "weather_user": "3/minute",
+            },
+        }
+    )
+    def test_authenticated_user_has_separate_higher_quota(self):
+        url = reverse("current-weather")
+
+        # Exhaust anonymous quota for this IP
+        first_anon = self.client.get(url, {"city": self.city.id})
+        second_anon = self.client.get(url, {"city": self.city.id})
+        self.assertEqual(first_anon.status_code, status.HTTP_200_OK)
+        self.assertEqual(second_anon.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+        # Authenticated user should still succeed up to their own limit
+        self.client.force_authenticate(user=self.user)
+        for _ in range(3):
+            resp = self.client.get(url, {"city": self.city.id})
+            self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+        fourth = self.client.get(url, {"city": self.city.id})
+        self.assertEqual(fourth.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
