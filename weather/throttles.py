@@ -20,6 +20,7 @@ def _resolve_client_ip(request):
 
 
 class WeatherAnonThrottle(throttling.SimpleRateThrottle):
+    rate = "30/minute"
     scope = "weather_anon"
 
     def get_cache_key(self, request, view):
@@ -33,3 +34,8 @@ class WeatherAnonThrottle(throttling.SimpleRateThrottle):
             return None
 
         return self.cache_format % {"scope": self.scope, "ident": ident}
+
+
+class WeatherUserThrottle(throttling.UserRateThrottle):
+    rate = "120/minute"
+    scope = "weather_user"
