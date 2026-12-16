@@ -1,3 +1,5 @@
+"""Tests for anonymous and authenticated weather-endpoint throttling."""
+
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -14,7 +16,10 @@ User = get_user_model()
 
 
 class WeatherThrottleTests(NoNetworkMixin, APITestCase):
+    """Verify per-IP and per-user request limits on weather API views."""
+
     def setUp(self):
+        """Create test records and replace provider services with fixed results."""
         super().setUp()
         cache.clear()
 
@@ -89,6 +94,7 @@ class WeatherThrottleTests(NoNetworkMixin, APITestCase):
         self.addCleanup(self.forecast_patcher.stop)
 
     def tearDown(self):
+        """Clear throttle state so rate counters cannot leak between tests."""
         cache.clear()
 
     @override_settings(
@@ -107,6 +113,7 @@ class WeatherThrottleTests(NoNetworkMixin, APITestCase):
         }
     )
     def test_anonymous_user_is_throttled_with_retry_after(self):
+        """Return 429 and Retry-After after an anonymous scope exceeds its limit."""
         for url_name in ("current-weather", "forecast-weather"):
             with self.subTest(url_name=url_name):
                 cache.clear()
@@ -138,6 +145,7 @@ class WeatherThrottleTests(NoNetworkMixin, APITestCase):
         }
     )
     def test_authenticated_user_has_separate_higher_quota(self):
+        """Keep anonymous IP quota separate from an authenticated user's quota."""
         url = reverse("current-weather")
 
         # Exhaust anonymous quota for this IP
@@ -172,6 +180,7 @@ class WeatherThrottleTests(NoNetworkMixin, APITestCase):
         },
     )
     def test_untrusted_x_forwarded_for_does_not_bypass_ip_throttle(self):
+        """Ignore client-supplied forwarding headers from untrusted peers."""
         url = reverse("current-weather")
 
         r1 = self.client.get(
