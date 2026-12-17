@@ -32,3 +32,7 @@ class FavoriteCitySerializers(serializers.ModelSerializer):
                 )
 
         return attrs
+
+    def create(self, validated_data):
+        user = self.context["request"].user
+        return FavoriteCity.objects.create(user=user, **validated_data)
