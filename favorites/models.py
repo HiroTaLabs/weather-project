@@ -3,6 +3,13 @@ from django.db import models
 
 
 class FavoriteCity(models.Model):
+    """Associate a user with a city saved to their favorites.
+
+    Each user may save up to ``MAX_FAVORITES_PER_USER`` cities. A database
+    constraint prevents the same city from being saved more than once by one
+    user. Favorites are ordered newest first, with the primary key providing a
+    stable order for entries created at the same time.
+    """
 
     MAX_FAVORITES_PER_USER = 5
 
@@ -27,4 +34,5 @@ class FavoriteCity(models.Model):
         ordering = ["-created_at", "-id"]
 
     def __str__(self):
+        """Return a compact representation using the related object IDs."""
         return f"{self.user_id} -> {self.city_id}"
