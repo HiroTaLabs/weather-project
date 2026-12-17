@@ -9,13 +9,11 @@ class FavoriteCity(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name="favorite_cities"
+        related_name="favorite_cities",
     )
 
     city = models.ForeignKey(
-       "locations.City",
-       on_delete=models.CASCADE,
-       related_name="favorited_by"
+        "locations.City", on_delete=models.CASCADE, related_name="favorited_by"
     )
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -23,8 +21,7 @@ class FavoriteCity(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["user", "city"],
-                name="unique_favorite_city_per_user"
+                fields=["user", "city"], name="unique_favorite_city_per_user"
             )
         ]
         ordering = ["-created_at", "-id"]
