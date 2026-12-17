@@ -60,7 +60,7 @@ INSTALLED_APPS = [
     #
     "accounts",
     "locations",
-    "weather"
+    "weather",
 ]
 
 MIDDLEWARE = [

@@ -14,9 +14,7 @@ def _resolve_client_ip(request):
         return peer
 
     client_ip, _ = get_client_ip(
-        request,
-        proxy_trusted_ips=trusted_proxies,
-        strict=True
+        request, proxy_trusted_ips=trusted_proxies, strict=True
     )
 
     return client_ip or peer
@@ -24,6 +22,7 @@ def _resolve_client_ip(request):
 
 class WeatherAnonThrottle(throttling.SimpleRateThrottle):
     """Rate-limit anonymous requests per client IP."""
+
     scope = "weather_anon"
 
     def get_rate(self):
@@ -50,6 +49,7 @@ class WeatherAnonThrottle(throttling.SimpleRateThrottle):
 
 class WeatherUserThrottle(throttling.UserRateThrottle):
     """Rate-limit authenticated requests per user account."""
+
     scope = "weather_user"
 
     def get_rate(self):
