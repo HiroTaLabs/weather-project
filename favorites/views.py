@@ -11,8 +11,7 @@ class FavoriteCityListCreateView(ListCreateAPIView):
     serializer_class = FavoriteCitySerializers
 
     def get_queryset(self):
-        queryset = FavoriteCity.objects.filter(
-            user=self.request.user
-        ).select_related("city")
-
-        return queryset
+        return (
+            FavoriteCity.objects.filter(user=self.request.user)
+            .select_related("city")
+        )
