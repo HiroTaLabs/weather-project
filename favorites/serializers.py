@@ -1,5 +1,9 @@
 from rest_framework import serializers
+
 from locations.models import City
+from weather.serializers import CurrentWeatherSerializer
+from weather.services import get_current_weather
+
 from .models import FavoriteCity
 
 
@@ -39,3 +43,23 @@ class FavoriteCitySerializers(serializers.ModelSerializer):
     def create(self, validated_data):
         user = self.context["request"].user
         return FavoriteCity.objects.create(user=user, **validated_data)
+
+
+class FavoriteCityDetailSerializer(serializers.ModelSerializer):
+    city = serializers.PrimaryKeyRelatedField(read_only=True)
+    city_name = serializers.CharField(source="city.name", read_only=True)
+    country = serializers.CharField(source="city.country", read_only=True)
+    current_weather = serializers.SerializerMethodField()
+
+    class Meta:
+        model = FavoriteCity
+        fields = ["id", "city", "city_name", "country", "created_at", "current_weather"]
+        read_only_fields = fields
+
+    def get_current_weather(self, obj):
+        normalized = get_current_weather(obj.city)
+        units = self.context.get("units", "metric")
+        return CurrentWeatherSerializer(
+            normalized,
+            context={"units": units, "request": self.context.get("request")},
+        ).data
