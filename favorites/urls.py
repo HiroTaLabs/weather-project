@@ -4,4 +4,9 @@ from . import views
 
 urlpatterns = [
     path("", views.FavoriteCityListCreateView.as_view(), name="favorite-list"),
+    path(
+        "<int:pk>/",
+        views.FavoriteCityDetailView.as_view(),
+        name="favorite-city-detail"
+    ),
 ]
