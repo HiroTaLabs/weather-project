@@ -1,7 +1,16 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
+from favorites.models import FavoriteCity
+
 from .models import CustomUser, Profile
+
+
+class FavoriteCityInline(admin.TabularInline):
+    model = FavoriteCity
+    extra = 0
+    autocomplete_fields = ("city",)
+    readonly_fields = ("created_at",)
 
 
 @admin.register(CustomUser)
@@ -19,6 +28,8 @@ class CustomUserAdmin(UserAdmin):
     search_fields = ("email", "username")
     ordering = ("email",)
     readonly_fields = ("last_login", "date_joined", "create_at", "update_at")
+
+    inlines = [FavoriteCityInline]
 
     fieldsets = (
         (None, {"fields": ("email", "password")}),
