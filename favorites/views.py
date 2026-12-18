@@ -38,6 +38,11 @@ class FavoriteCityDetailView(RetrieveDestroyAPIView):
     permission_classes = [IsAuthenticated, IsOwner]
     serializer_class = FavoriteCityDetailSerializer
 
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["units"] = _resolve_favorite_units(self.request)
+        return context
+
     def get_queryset(self):
         return (
             FavoriteCity.objects.filter(user=self.request.user)
