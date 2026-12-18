@@ -3,7 +3,7 @@ from rest_framework.permissions import IsAuthenticated
 
 from .models import FavoriteCity
 from .permissions import IsOwner
-from .serializers import FavoriteCitySerializers
+from .serializers import FavoriteCitySerializers, FavoriteCityDetailSerializer
 
 
 class FavoriteCityListCreateView(ListCreateAPIView):
@@ -20,7 +20,7 @@ class FavoriteCityListCreateView(ListCreateAPIView):
 
 class FavoriteCityDetailView(RetrieveDestroyAPIView):
     permission_classes = [IsAuthenticated, IsOwner]
-    serializer_class = FavoriteCitySerializers
+    serializer_class = FavoriteCityDetailSerializer
 
     def get_queryset(self):
         return (
