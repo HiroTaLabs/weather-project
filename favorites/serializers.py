@@ -4,14 +4,17 @@ from .models import FavoriteCity
 
 
 class FavoriteCitySerializers(serializers.ModelSerializer):
+    url = serializers.HyperlinkedIdentityField(
+        view_name="favorite-city-detail",
+    )
     city = serializers.PrimaryKeyRelatedField(queryset=City.objects.all())
     city_name = serializers.CharField(source="city.name", read_only=True)
     country = serializers.CharField(source="city.country", read_only=True)
 
     class Meta:
         model = FavoriteCity
-        fields = ["id", "city", "city_name", "country", "created_at"]
-        read_only_fields = ["id", "city_name", "country", "created_at"]
+        fields = ["url", "id", "city", "city_name", "country", "created_at"]
+        read_only_fields = ["url", "id", "city_name", "country", "created_at"]
 
     def validate(self, attrs):
         request = self.context.get("request")
