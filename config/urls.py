@@ -42,8 +42,8 @@ urlpatterns = [
     ),
     # accounts app url
     path("api/accounts/", include("accounts.urls")),
-    # locations app url for Cities
+    # locations app url for cities
     path("api/locations/", include("locations.urls")),
-    # weather app url for current weather
+    # weather app url
     path("api/weather/", include("weather.urls")),
 ]
