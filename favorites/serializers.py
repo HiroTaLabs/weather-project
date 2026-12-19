@@ -14,6 +14,19 @@ logger = logging.getLogger(__name__)
 
 
 class FavoriteCitySerializer(serializers.ModelSerializer):
+    """_summary_
+
+    Args:
+        serializers (_type_): _description_
+
+    Raises:
+        serializers.ValidationError: _description_
+        serializers.ValidationError: _description_
+        serializers.ValidationError: _description_
+
+    Returns:
+        _type_: _description_
+    """
     url = serializers.HyperlinkedIdentityField(
         view_name="favorite-city-detail",
     )
@@ -71,6 +84,8 @@ class FavoriteCityDetailSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_current_weather(self, obj):
+        if not self.context.get("weather_quota_allowed", True):
+            return None
         try:
             normalized = get_current_weather(obj.city)
         except WeatherProviderError as exc:
