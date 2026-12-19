@@ -7,6 +7,7 @@ from weather.serializers import UnitsQuerySerializer
 from .models import FavoriteCity
 from .permissions import IsOwner
 from .serializers import FavoriteCitySerializers, FavoriteCityDetailSerializer
+from .throttles import FavoritesWriteThrottle
 
 
 class FavoriteCityListCreateView(ListCreateAPIView):
@@ -19,6 +20,11 @@ class FavoriteCityListCreateView(ListCreateAPIView):
             FavoriteCity.objects.filter(user=self.request.user)
             .select_related("city")
         )
+
+    def get_throttles(self):
+        if self.request.method == "POST":
+            return [FavoritesWriteThrottle()]
+        return []
 
 
 class FavoriteCityDetailView(RetrieveDestroyAPIView):
