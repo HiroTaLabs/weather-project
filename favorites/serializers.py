@@ -1,3 +1,4 @@
+import logging
 from django.contrib.auth import get_user_model
 from django.db import transaction, IntegrityError
 from rest_framework import serializers
@@ -8,6 +9,8 @@ from weather.services import get_current_weather
 from weather.exceptions import WeatherProviderError
 
 from .models import FavoriteCity
+
+logger = logging.getLogger(__name__)
 
 
 class FavoriteCitySerializer(serializers.ModelSerializer):
@@ -70,7 +73,18 @@ class FavoriteCityDetailSerializer(serializers.ModelSerializer):
     def get_current_weather(self, obj):
         try:
             normalized = get_current_weather(obj.city)
-        except WeatherProviderError:
+        except WeatherProviderError as exc:
+            logger.warning(
+                "Weather provider error for favorite city %s (city_id=%s): %s",
+                obj.id,
+                obj.city_id,
+                type(exc).__name__,
+                extra={
+                    "favorite_id": obj.id,
+                    "city_id": obj.city_id,
+                    "error_type": type(exc).__name__,
+                },
+            )
             return None
         units = self.context.get("units", "metric")
         return CurrentWeatherSerializer(
