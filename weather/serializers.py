@@ -53,7 +53,13 @@ def _units_block(system):
     }
 
 
-class WeatherQuerySerializer(serializers.Serializer):
+class UnitsQuerySerializer(serializers.Serializer):
+    """Validate the optional ``units`` query parameter."""
+
+    units = serializers.ChoiceField(choices=UnitSystem.choices, required=False)
+
+
+class WeatherQuerySerializer(UnitsQuerySerializer):
     """Validate a weather request's city and optional unit-system override.
 
     Used by both current-weather and forecast endpoints. ``city`` is a required
@@ -63,7 +69,6 @@ class WeatherQuerySerializer(serializers.Serializer):
     """
 
     city = serializers.PrimaryKeyRelatedField(queryset=City.objects.all())
-    units = serializers.ChoiceField(choices=UnitSystem.choices, required=False)
 
 
 class WeatherCitySerializer(serializers.Serializer):
