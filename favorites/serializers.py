@@ -5,6 +5,7 @@ from rest_framework import serializers
 from locations.models import City
 from weather.serializers import CurrentWeatherSerializer
 from weather.services import get_current_weather
+from weather.exceptions import WeatherProviderError
 
 from .models import FavoriteCity
 
@@ -67,7 +68,10 @@ class FavoriteCityDetailSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_current_weather(self, obj):
-        normalized = get_current_weather(obj.city)
+        try:
+            normalized = get_current_weather(obj.city)
+        except WeatherProviderError:
+            return None
         units = self.context.get("units", "metric")
         return CurrentWeatherSerializer(
             normalized,
