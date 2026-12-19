@@ -1,3 +1,5 @@
+from django.contrib.auth import get_user_model
+from django.db import transaction, IntegrityError
 from rest_framework import serializers
 
 from locations.models import City
@@ -31,18 +33,26 @@ class FavoriteCitySerializers(serializers.ModelSerializer):
                     {"city": "This city is already in your favorites honey."}
                 )
 
-            current_count = FavoriteCity.objects.filter(user=user).count()
-            if current_count >= FavoriteCity.MAX_FAVORITES_PER_USER:
-                raise serializers.ValidationError(
-                    f"You can save at most\
-                    {FavoriteCity.MAX_FAVORITES_PER_USER} favorite cities darling."
-                )
-
         return attrs
 
     def create(self, validated_data):
         user = self.context["request"].user
-        return FavoriteCity.objects.create(user=user, **validated_data)
+
+        with transaction.atomic():
+            get_user_model().objects.select_for_update().get(pk=user.pk)
+
+            count = FavoriteCity.objects.filter(user=user).count()
+            if count >= FavoriteCity.MAX_FAVORITES_PER_USER:
+                raise serializers.ValidationError(
+                    f"You can save at most {FavoriteCity.MAX_FAVORITES_PER_USER} "
+                    "favorite cities darling."
+                )
+        try:
+            return FavoriteCity.objects.create(user=user, **validated_data)
+        except IntegrityError:
+            raise serializers.ValidationError(
+                {"city": "This city is already in your favorites."}
+            ) from None
 
 
 class FavoriteCityDetailSerializer(serializers.ModelSerializer):
