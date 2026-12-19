@@ -50,11 +50,13 @@ class FavoriteCityDetailView(RetrieveDestroyAPIView):
     def get_serializer_context(self):
         context = super().get_serializer_context()
 
-        quary = UnitsQuerySerializer(data=self.request.query_params)
-        quary.is_valid(raise_exception=True)
+        if self.request.method == "GET":
+            quary = UnitsQuerySerializer(data=self.request.query_params)
+            quary.is_valid(raise_exception=True)
 
-        context["units"] = resolve_unit_system(
-            self.request,
-            quary.validated_data.get("units")
-        )
+            context["units"] = resolve_unit_system(
+                self.request,
+                quary.validated_data.get("units"),
+            )
+            context["weather_quota_allowed"] = self._weather_quota_allowed()
         return context
