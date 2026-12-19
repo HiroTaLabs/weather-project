@@ -10,7 +10,7 @@ from weather.exceptions import WeatherProviderError
 from .models import FavoriteCity
 
 
-class FavoriteCitySerializers(serializers.ModelSerializer):
+class FavoriteCitySerializer(serializers.ModelSerializer):
     url = serializers.HyperlinkedIdentityField(
         view_name="favorite-city-detail",
     )
