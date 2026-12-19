@@ -51,12 +51,12 @@ class FavoriteCitySerializer(serializers.ModelSerializer):
                     f"You can save at most {FavoriteCity.MAX_FAVORITES_PER_USER} "
                     "favorite cities darling."
                 )
-        try:
-            return FavoriteCity.objects.create(user=user, **validated_data)
-        except IntegrityError:
-            raise serializers.ValidationError(
-                {"city": "This city is already in your favorites."}
-            ) from None
+            try:
+                return FavoriteCity.objects.create(user=user, **validated_data)
+            except IntegrityError:
+                raise serializers.ValidationError(
+                    {"city": "This city is already in your favorites."}
+                ) from None
 
 
 class FavoriteCityDetailSerializer(serializers.ModelSerializer):
