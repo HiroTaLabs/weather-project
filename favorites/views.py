@@ -3,6 +3,7 @@ from rest_framework.permissions import IsAuthenticated
 
 from weather.preferences import resolve_unit_system
 from weather.serializers import UnitsQuerySerializer
+from weather.throttles import WeatherUserThrottle
 
 from .models import FavoriteCity
 from .permissions import IsOwner
@@ -31,6 +32,21 @@ class FavoriteCityDetailView(RetrieveDestroyAPIView):
     permission_classes = [IsAuthenticated, IsOwner]
     serializer_class = FavoriteCityDetailSerializer
 
+    def get_queryset(self):
+        return (
+            FavoriteCity.objects.filter(user=self.request.user)
+            .select_related("city")
+        )
+
+    def get_throttles(self):
+        if self.request.method == "DELETE":
+            return [FavoritesWriteThrottle()]
+        return []
+
+    def _weather_quota_allowed(self):
+        throttles = WeatherUserThrottle()
+        return throttles.allow_request(self.request, self)
+
     def get_serializer_context(self):
         context = super().get_serializer_context()
 
@@ -42,9 +58,3 @@ class FavoriteCityDetailView(RetrieveDestroyAPIView):
             quary.validated_data.get("units")
         )
         return context
-
-    def get_queryset(self):
-        return (
-            FavoriteCity.objects.filter(user=self.request.user)
-            .select_related("city")
-        )
