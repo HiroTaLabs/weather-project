@@ -173,6 +173,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "weather_anon": "30/minute",
         "weather_user": "120/minute",
+        "favorites_write": "100/minute"
     },
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "weather.exceptions.exception_handler.custom_exception_handler",
