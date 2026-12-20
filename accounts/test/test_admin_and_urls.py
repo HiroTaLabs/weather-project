@@ -10,6 +10,7 @@ from accounts import urls as accounts_urls
 from accounts import views
 from accounts.models import Profile
 from locations.models import City
+from favorites.models import FavoriteCity
 
 User = get_user_model()
 
@@ -62,10 +63,14 @@ class AdminPagesTest(TestCase):
             User: self.regular_user,
             Profile: self.profile,
             City: self.city,
+            FavoriteCity: FavoriteCity.objects.create(
+                user=self.regular_user,
+                city=self.city,
+            ),
         }
 
     def test_models_are_registered_in_admin(self):
-        """CustomUser, Profile, and City are all registered with the admin."""
+        """CustomUser, Profile, City, and FavoriteCity are registered."""
         for model in self.targets:
             with self.subTest(model=model.__name__):
                 self.assertTrue(admin.site.is_registered(model))
