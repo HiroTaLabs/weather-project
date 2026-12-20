@@ -171,7 +171,7 @@ REST_FRAMEWORK = {
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_THROTTLE_RATES": {
-        "weather_anon": "30/minute",
+        "weather_anon": "60/minute",
         "weather_user": "120/minute",
         "favorites_write": "100/minute"
     },
