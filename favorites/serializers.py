@@ -123,7 +123,7 @@ class FavoriteCityDetailSerializer(serializers.ModelSerializer):
             Serialized current weather, or ``None`` if the weather quota is
             exhausted or the provider raises a known weather error.
         """
-        if not self.context.get("weather_quota_allowed", True):
+        if not self.context.get("weather_quota_allowed", False):
             return None
         try:
             normalized = get_current_weather(obj.city)
