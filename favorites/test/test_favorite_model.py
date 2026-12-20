@@ -1,8 +1,11 @@
 from datetime import timedelta
+from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db import IntegrityError, transaction, connection
 from django.test import TestCase, override_settings
-from django.db import transaction, IntegrityError
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils import timezone
 
 from locations.models import City
@@ -142,3 +145,134 @@ class FavoriteCityModelTests(TestCase):
 
         self.assertTrue(User.objects.filter(pk=self.user_a.pk).exists())
         self.assertTrue(City.objects.filter(pk=self.cities[0].pk).exists())
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class FavoriteCityAdminTests(TestCase):
+
+    def setUp(self):
+        cache.clear()
+        self.superuser = User.objects.create_superuser(
+            email="admin@example.com",
+            username="admin",
+            password="AdminPassword123!",
+        )
+        self.staff_no_perm = User.objects.create_user(
+            email="staff@example.com",
+            username="staff",
+            password="StaffPassword123!",
+            is_staff=True,
+        )
+        self.regular_user = User.objects.create_user(
+            email="alice@example.com",
+            username="alice",
+            password="UserPassword123!",
+        )
+        self.cities = create_cities(5, start_geoname_id=200000)
+        self.favorite = FavoriteCity.objects.create(
+            user=self.regular_user,
+            city=self.cities[0],
+        )
+
+        self.changelist_url = reverse("admin:favorites_favoritecity_changelist")
+        self.add_url = reverse("admin:favorites_favoritecity_add")
+        self.change_url = reverse(
+            "admin:favorites_favoritecity_change", args=[self.favorite.pk]
+        )
+
+    def tearDown(self):
+        cache.clear()
+
+    def test_favorite_city_is_registered_in_admin(self):
+        self.assertIn(FavoriteCity, admin.site._registry)
+
+    def test_superuser_can_access_changelist_add_and_change(self):
+        self.client.force_login(self.superuser)
+
+        for url in (self.changelist_url, self.add_url, self.change_url):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+
+    def test_non_staff_redirected_and_staff_without_perm_gets_403(self):
+        self.client.force_login(self.regular_user)
+        response = self.client.get(self.changelist_url)
+        self.assertRedirects(
+            response,
+            f"{reverse('admin:login')}?next={self.changelist_url}",
+            fetch_redirect_response=False,
+        )
+
+        self.client.force_login(self.staff_no_perm)
+        response = self.client.get(self.changelist_url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_admin_search_fields(self):
+        self.client.force_login(self.superuser)
+        model_admin = admin.site._registry[FavoriteCity]
+
+        for term, expected_min in (
+            ("alice@example.com", 1),
+            ("alice", 1),
+            ("City 1", 1),
+            ("IR", 1),
+        ):
+            request = self.client.get(self.changelist_url, {"q": term}).wsgi_request
+            queryset, _ = model_admin.get_search_results(
+                request, FavoriteCity.objects.all(), term
+            )
+            self.assertGreaterEqual(queryset.count(), expected_min)
+
+        request = self.client.get(
+            self.changelist_url,
+            {"q": "no-such-match-xyz"}).wsgi_request
+        queryset, _ = model_admin.get_search_results(
+            request, FavoriteCity.objects.all(), "no-such-match-xyz"
+        )
+        self.assertEqual(queryset.count(), 0)
+
+    def test_country_list_filter(self):
+        self.client.force_login(self.superuser)
+        response = self.client.get(self.changelist_url, {"city__country": "IR"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.cities[0].name)
+
+    def test_created_at_is_readonly_on_change_page(self):
+        self.client.force_login(self.superuser)
+        model_admin = admin.site._registry[FavoriteCity]
+        request = self.client.get(self.change_url).wsgi_request
+        readonly_fields = model_admin.get_readonly_fields(request, self.favorite)
+        self.assertIn("created_at", readonly_fields)
+
+    def test_changelist_query_count_is_constant_for_1_and_5_rows(self):
+        self.client.force_login(self.superuser)
+
+        with CaptureQueriesContext(connection) as one_row_ctx:
+            response_1 = self.client.get(self.changelist_url)
+        self.assertEqual(response_1.status_code, 200)
+
+        for city in self.cities[1:5]:
+            FavoriteCity.objects.create(user=self.regular_user, city=city)
+
+        with CaptureQueriesContext(connection) as five_rows_ctx:
+            response_5 = self.client.get(self.changelist_url)
+        self.assertEqual(response_5.status_code, 200)
+
+        self.assertEqual(
+            len(one_row_ctx.captured_queries),
+            len(five_rows_ctx.captured_queries)
+        )
+
+    def _changelist_query_budget(self):
+        # Placeholder upper bound overridden by dynamic comparison in test above;
+        # use assertNumQueries with a single captured baseline if preferred.
+        return len(self._capture_queries())
+
+    def _capture_queries(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            pass
+        # Simpler: measure 1-row count first without nested assertNumQueries
+        with self.assertNumQueries(None) if False else self.assertRaises(
+            AssertionError
+        ):
+            pass
+        return 0
