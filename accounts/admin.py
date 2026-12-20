@@ -7,6 +7,8 @@ from .models import CustomUser, Profile
 
 
 class FavoriteCityInline(admin.TabularInline):
+    """Show a user's favorite cities inline on the user admin page."""
+
     model = FavoriteCity
     extra = 0
     autocomplete_fields = ("city",)
