@@ -1,0 +1,56 @@
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.test import TestCase
+
+from locations.models import City
+
+from favorites.models import FavoriteCity
+
+User = get_user_model()
+
+
+def create_cities(count: int, start_geoname_id: int = 100000) -> list[City]:
+
+    cities = []
+    for i in range(count):
+        cities.append(
+            City.objects.create(
+                geoname_id=start_geoname_id + i,
+                name=f"city {i + 1}",
+                country="IR" if i % 2 == 0 else "DE",
+                lat=35.0 + i * 1.0,
+                lon=51.0 + i * 1.0,
+            )
+        )
+    return cities
+
+
+class FavoriteCityModelTests(TestCase):
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+
+        self.user_a = User.objects.create_user(
+          username="Alice",
+          email="Alice123@example.com",
+          password="StrongPassword123!",
+        )
+
+        self.user_b = User.objects.create_user(
+          username="Dave",
+          email="Dave123@example.com",
+          password="StrongPassword123!",
+        )
+
+        self.city = create_cities(6)
+
+    def tearDown(self):
+        cache.clear()
+
+    def test_str_representation(self):
+        fav = self.favorite = FavoriteCity.objects.create(
+            user=self.user_a,
+            city=self.city[0],
+        )
+        self.assertEqual(str(fav), f"{self.user_a.id} -> {self.city[0].id}")
