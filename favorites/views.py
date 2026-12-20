@@ -7,7 +7,7 @@ from weather.throttles import WeatherUserThrottle
 
 from .models import FavoriteCity
 from .permissions import IsOwner
-from .serializers import FavoriteCitySerializers, FavoriteCityDetailSerializer
+from .serializers import FavoriteCitySerializer, FavoriteCityDetailSerializer
 from .throttles import FavoritesWriteThrottle
 
 
@@ -20,7 +20,7 @@ class FavoriteCityListCreateView(ListCreateAPIView):
 
     permission_classes = [IsAuthenticated]
     pagination_class = None
-    serializer_class = FavoriteCitySerializers
+    serializer_class = FavoriteCitySerializer
 
     def get_queryset(self):
         """Return only this user's favorites with city relations preloaded."""
