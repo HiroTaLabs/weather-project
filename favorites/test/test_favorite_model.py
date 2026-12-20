@@ -1,12 +1,19 @@
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from locations.models import City
 
 from favorites.models import FavoriteCity
 
 User = get_user_model()
+
+LOCMEM_CACHE = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "favorites-test-cache",
+    }
+}
 
 
 def create_cities(count: int, start_geoname_id: int = 100000) -> list[City]:
@@ -25,6 +32,7 @@ def create_cities(count: int, start_geoname_id: int = 100000) -> list[City]:
     return cities
 
 
+@override_settings(LOCMEM_CACHE)
 class FavoriteCityModelTests(TestCase):
 
     def setUp(self):
