@@ -32,7 +32,7 @@ def create_cities(count: int, start_geoname_id: int = 100000) -> list[City]:
     return cities
 
 
-@override_settings(LOCMEM_CACHE)
+@override_settings(CACHES=LOCMEM_CACHE)
 class FavoriteCityModelTests(TestCase):
 
     def setUp(self):
@@ -51,7 +51,7 @@ class FavoriteCityModelTests(TestCase):
           password="StrongPassword123!",
         )
 
-        self.city = create_cities(6)
+        self.cities = create_cities(6)
 
     def tearDown(self):
         cache.clear()
@@ -59,6 +59,6 @@ class FavoriteCityModelTests(TestCase):
     def test_str_representation(self):
         fav = self.favorite = FavoriteCity.objects.create(
             user=self.user_a,
-            city=self.city[0],
+            city=self.cities[0],
         )
-        self.assertEqual(str(fav), f"{self.user_a.id} -> {self.city[0].id}")
+        self.assertEqual(str(fav), f"{self.user_a.id} -> {self.cities[0].id}")
