@@ -75,3 +75,14 @@ class FavoriteCityModelTests(TestCase):
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
                 FavoriteCity.objects.create(user=self.user_a, city=self.cities[0])
+
+    def test_same_city_can_be_favorited_by_different_users(self):
+        fav_a = FavoriteCity.objects.create(user=self.user_a, city=self.cities[0])
+        fav_b = FavoriteCity.objects.create(user=self.user_b, city=self.cities[0])
+        self.assertEqual(FavoriteCity.objects.filter(city=self.cities[0]).count(), 2)
+        self.assertNotEqual(fav_a.pk, fav_b.pk)
+
+    def test_user_can_save_multiple_distinct_cities(self):
+        for city in self.cities[:4]:
+            FavoriteCity.objects.create(user=self.user_a, city=city)
+        self.assertEqual(self.user_a.favorite_cities.count(), 4)
