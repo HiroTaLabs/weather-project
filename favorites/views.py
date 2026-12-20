@@ -62,6 +62,8 @@ class FavoriteCityDetailView(RetrieveDestroyAPIView):
 
     def _weather_quota_allowed(self):
         """Check whether current-weather enrichment is within the user's quota."""
+        if self.request.method != "GET":
+            return False
         throttles = WeatherUserThrottle()
         return throttles.allow_request(self.request, self)
 
