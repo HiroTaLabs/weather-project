@@ -5,6 +5,7 @@ from favorites.models import FavoriteCity
 
 @admin.register(FavoriteCity)
 class FavoriteCityAdmin(admin.ModelAdmin):
+    """Provide searchable, filterable admin access to favorite records."""
 
     list_display = ("id", "user", "city", "created_at")
     list_select_related = ("user", "city")
