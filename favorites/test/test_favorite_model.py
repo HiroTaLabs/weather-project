@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase, override_settings
+from django.db import transaction, IntegrityError
 
 from locations.models import City
 
@@ -62,3 +63,15 @@ class FavoriteCityModelTests(TestCase):
             city=self.cities[0],
         )
         self.assertEqual(str(fav), f"{self.user_a.id} -> {self.cities[0].id}")
+
+    def test_related_names(self):
+        fav = FavoriteCity.objects.create(user=self.user_a, city=self.cities[0])
+        self.assertIn(fav, self.user_a.favorite_cities.all())
+        self.assertIn(fav, self.cities[0].favorited_by.all())
+
+    def test_unique_constraint_prevents_duplicate_user_city(self):
+        FavoriteCity.objects.create(user=self.user_a, city=self.cities[0])
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                FavoriteCity.objects.create(user=self.user_a, city=self.cities[0])
