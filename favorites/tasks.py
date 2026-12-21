@@ -42,8 +42,8 @@ def check_favorite_city_alerts(self):
         temp_c = weather_by_city_id.get(fav.city_id)
         if temp_c is None:
             continue
-        alter = process_favorite_city_alert(fav, temp_c)
-        if alter is not None:
+        alert = process_favorite_city_alert(fav, temp_c)
+        if alert is not None:
             alerts_created += 1
 
     if weather_by_city_id == {} and provider_errors > 0:
