@@ -1,5 +1,8 @@
-from rest_framework import generics
+from django.shortcuts import get_object_or_404
+from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from weather.preferences import resolve_unit_system
 from weather.serializers import UnitsQuerySerializer
@@ -112,3 +115,20 @@ class WeatherAlertListView(generics.ListAPIView):
         if units:
             context["units"] = units
         return context
+
+
+class WeatherAlertMarkReadView(APIView):
+    """Mark a single owned weather alert as read."""
+
+    permission_classes = [IsAuthenticated, IsOwner]
+
+    def post(self, request, pk):
+        alert = get_object_or_404(WeatherAlert, pk=pk, user=request.user)
+        self.check_object_permissions(request, alert)
+        if not alert.is_read:
+            alert.is_read = True
+            alert.save(update_fields=["is_read"])
+        return Response(
+            WeatherAlertSerializer(alert, context={"request": request}).data,
+            status=status.HTTP_200_OK,
+        )
