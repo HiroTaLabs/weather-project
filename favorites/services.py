@@ -18,20 +18,35 @@ def evaluate_temperature_alert(temperature_c: float) -> str | None:
     return None
 
 
+def _has_recent_alert(
+    user,
+    favorite_city,
+    alert_type: str,
+    cooldown_hours: int = 12,
+    *,
+    sent_email_only: bool = False,
+) -> bool:
+    cutoff = timezone.now() - timedelta(hours=cooldown_hours)
+    filters = {
+        "user": user,
+        "favorite_city": favorite_city,
+        "alert_type": alert_type,
+        "created_at__gte": cutoff,
+    }
+    if sent_email_only:
+        filters["sent_email"] = True
+    return WeatherAlert.objects.filter(**filters).exists()
+
+
 def should_create_alert(
     user,
     favorite_city,
     alert_type: str,
     cooldown_hours: int = 12
 ) -> bool:
-
-    cutoff = timezone.now() - timedelta(hours=cooldown_hours)
-    return not WeatherAlert.objects.filter(
-        user=user,
-        favorite_city=favorite_city,
-        alert_type=alert_type,
-        created_at__gte=cutoff
-    ).exists()
+    return not _has_recent_alert(
+        user, favorite_city, alert_type, cooldown_hours=cooldown_hours
+    )
 
 
 def should_send_alert_email(
@@ -40,22 +55,18 @@ def should_send_alert_email(
     alert_type: str,
     cooldown_hours: int = 12
 ) -> bool:
-
     profile = getattr(user, "profile", None)
     if not getattr(user, "is_verified", False):
         return False
     if not getattr(profile, "email_weather_updates", False):
         return False
-
-    cutoff = timezone.now() - timedelta(hours=cooldown_hours)
-    already_emailed = WeatherAlert.objects.filter(
-        user=user,
-        favorite_city=favorite_city,
-        alert_type=alert_type,
-        sent_email=True,
-        created_at__gte=cutoff,
-    ).exists()
-    return not already_emailed
+    return not _has_recent_alert(
+        user,
+        favorite_city,
+        alert_type,
+        cooldown_hours=cooldown_hours,
+        sent_email_only=True,
+    )
 
 
 def send_weather_alert_email(user, city, alert_type: str, temperature_c: float) -> bool:
