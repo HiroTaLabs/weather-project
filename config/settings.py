@@ -222,3 +222,18 @@ WEATHER_FORECAST_CACHE_TTL = int(env("WEATHER_FORECAST_CACHE_TTL", default=3600)
 # alter type for weather
 WEATHER_ALERT_FREEZING_C = 0.0
 WEATHER_ALERT_HEAT_C = 30.0
+
+# Celery
+CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://redis:6379/0")
+CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://redis:6379/2")
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_TASK_TRACK_STARTED = True
+CELERY_BEAT_SCHEDULE = {
+    "check-favorite-city-alerts": {
+        "task": "favorites.tasks.check_favorite_city_alerts",
+        "schedule": 900.0,
+    },
+}
