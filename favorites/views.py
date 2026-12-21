@@ -132,3 +132,15 @@ class WeatherAlertMarkReadView(APIView):
             WeatherAlertSerializer(alert, context={"request": request}).data,
             status=status.HTTP_200_OK,
         )
+
+
+class WeatherAlertMarkAllReadView(APIView):
+    """Mark all unread weather alerts of the authenticated user as read."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        updated = WeatherAlert.objects.filter(
+            user=request.user, is_read=False
+        ).update(is_read=True)
+        return Response({"updated": updated}, status=status.HTTP_200_OK)
