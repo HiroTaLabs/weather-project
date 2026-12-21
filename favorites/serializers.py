@@ -7,8 +7,11 @@ from locations.models import City
 from weather.serializers import CurrentWeatherSerializer
 from weather.services import get_current_weather
 from weather.exceptions import WeatherProviderError
+from weather.units import UNIT_LABELS, UnitSystem, convert_temperature
 
-from .models import FavoriteCity
+
+from .models import FavoriteCity, WeatherAlert
+
 
 logger = logging.getLogger(__name__)
 
@@ -145,3 +148,50 @@ class FavoriteCityDetailSerializer(serializers.ModelSerializer):
             normalized,
             context={"units": units, "request": self.context.get("request")},
         ).data
+
+
+class WeatherAlertSerializer(serializers.models):
+    """Serialize in-app weather alerts with optional unit conversion."""
+
+    city_id = serializers.IntegerField(source="favorite_city.city_id", read_only=True)
+    city_name = serializers.CharField(source="favorite_city.city.name", read_only=True)
+    country = serializers.CharField(source="favorite_city.city.country", read_only=True)
+    temperature = serializers.SerializerMethodField()
+    unit = serializers.SerializerMethodField()
+
+    class Meta:
+        model = WeatherAlert
+        fields = [
+            "id",
+            "favorite_city",
+            "city_id",
+            "city_name",
+            "country",
+            "alert_type",
+            "temperature_c",
+            "temperature",
+            "unit",
+            "sent_email",
+            "is_read",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+    def _resolve_units(self) -> str:
+        units = self.context.get("units")
+        if units in (UnitSystem.METRIC, UnitSystem.IMPERIAL):
+            return units
+        request = self.context.get("request")
+        profile = getattr(getattr(request, "user", None), "profile", None)
+        if getattr(profile, "preferred_units", None) == "F":
+            return UnitSystem.IMPERIAL
+        return UnitSystem.METRIC
+
+    def get_temperature(self, obj):
+        system = self._resolve_units()
+        converted = convert_temperature(float(obj.temperature_c), system)
+        return round(converted, 1) if converted is not None else None
+
+    def get_unit(self, obj):
+        system = self._resolve_units()
+        return UNIT_LABELS[system]["temperature"]
