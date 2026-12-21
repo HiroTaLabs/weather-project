@@ -9,4 +9,19 @@ urlpatterns = [
         views.FavoriteCityDetailView.as_view(),
         name="favorite-city-detail"
     ),
+    path(
+        "alerts/",
+        views.WeatherAlertListView.as_view(),
+        name="favorite-alert-list"
+    ),
+    path(
+        "alerts/<int:pk>/read/",
+        views.WeatherAlertMarkReadView.as_view(),
+        name="favorite-alert-read"
+    ),
+    path(
+        "alerts/read-all/",
+        views.WeatherAlertMarkAllReadView.as_view(),
+        name="favorite-alert-read-all"
+    ),
 ]
