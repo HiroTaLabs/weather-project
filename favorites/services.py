@@ -1,3 +1,4 @@
+from decimal import Decimal
 from datetime import timedelta
 from django.conf import settings
 from django.utils import timezone
@@ -88,3 +89,46 @@ def send_weather_alert_email(user, city, alert_type: str, temperature_c: float) 
         fail_silently=False
     )
     return sent_count > 0
+
+
+def process_favorite_city_alert(
+    favorite_city,
+    temperature_c: float,
+    cooldown_hours: int = 12,
+) -> WeatherAlert | None:
+    """Evaluate temperature, deduplicate alerts, and optionally send email."""
+    alert_type = evaluate_temperature_alert(temperature_c)
+    if alert_type is None:
+        return None
+
+    user = favorite_city.user
+    city = favorite_city.city
+
+    if not should_create_alert(
+        user=user,
+        favorite_city=favorite_city,
+        alert_type=alert_type,
+        cooldown_hours=cooldown_hours
+    ):
+        return None
+
+    alert = WeatherAlert.objects.create(
+        user=user,
+        favorite_city=favorite_city,
+        alert_type=alert_type,
+        temperature_c=Decimal(str(round(temperature_c, 2))),
+        sent_email=False,
+    )
+
+    if should_send_alert_email(
+        user,
+        favorite_city,
+        alert_type,
+        cooldown_hours=cooldown_hours
+    ):
+        sent = send_weather_alert_email(user, city, alert_type, temperature_c)
+        if sent:
+            alert.sent_email = True
+            alert.save(update_fields=["sent_email"])
+
+    return alert
