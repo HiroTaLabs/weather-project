@@ -1,17 +1,21 @@
-from rest_framework.generics import ListCreateAPIView, RetrieveDestroyAPIView
+from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
 
 from weather.preferences import resolve_unit_system
 from weather.serializers import UnitsQuerySerializer
 from weather.throttles import WeatherUserThrottle
 
-from .models import FavoriteCity
+from .models import FavoriteCity, WeatherAlert
 from .permissions import IsOwner
-from .serializers import FavoriteCitySerializer, FavoriteCityDetailSerializer
+from .serializers import (
+    FavoriteCitySerializer,
+    FavoriteCityDetailSerializer,
+    WeatherAlertSerializer
+)
 from .throttles import FavoritesWriteThrottle
 
 
-class FavoriteCityListCreateView(ListCreateAPIView):
+class FavoriteCityListCreateView(generics.ListCreateAPIView):
     """List the request user's favorites or add a city to that list.
 
     The queryset is restricted to the authenticated user. Creation requests
@@ -36,7 +40,7 @@ class FavoriteCityListCreateView(ListCreateAPIView):
         return []
 
 
-class FavoriteCityDetailView(RetrieveDestroyAPIView):
+class FavoriteCityDetailView(generics.RetrieveDestroyAPIView):
     """Retrieve or delete one of the authenticated user's favorites.
 
     The owner-filtered queryset scopes object lookup, while ``IsOwner`` adds
@@ -79,4 +83,32 @@ class FavoriteCityDetailView(RetrieveDestroyAPIView):
             query.validated_data.get("units"),
         )
         context["weather_quota_allowed"] = self._weather_quota_allowed()
+        return context
+
+
+class WeatherAlertListView(generics.ListAPIView):
+    """List weather alerts belonging to the authenticated user."""
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = WeatherAlertSerializer
+
+    def get_queryset(self):
+        qs = (
+            WeatherAlert.objects.filter(user=self.request.user)
+            .select_related("favorite_city__city")
+        )
+        is_read = self.request.query_params.get("is_read")
+        if is_read is not None:
+            normalized = is_read.strip().lower()
+            if normalized in ("true", "1"):
+                qs = qs.filter(is_read=True)
+            elif normalized in ("false", "0"):
+                qs = qs.filter(is_read=False)
+        return qs
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        units = self.request.query_params.get("units")
+        if units:
+            context["units"] = units
         return context
