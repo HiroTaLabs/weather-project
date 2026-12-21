@@ -36,3 +36,39 @@ class FavoriteCity(models.Model):
     def __str__(self):
         """Return a compact representation using the related object IDs."""
         return f"{self.user_id} -> {self.city_id}"
+
+
+class WeatherAlert(models.Model):
+    """Store in-app weather threshold alerts and email delivery status."""
+
+    class AlertType(models.TextChoices):
+        COLD = "C", "Cold"
+        HEAT = "H", "Heat"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="weather_alerts",
+    )
+    favorite_city = models.ForeignKey(
+        FavoriteCity,
+        on_delete=models.CASCADE,
+        related_name="alerts",
+    )
+    alert_type = models.CharField(
+        max_length=1,
+        choices=AlertType.choices,
+    )
+    temperature_c = models.DecimalField(max_digits=5, decimal_places=2)
+    sent_email = models.BooleanField(default=False)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(
+                fields=["user", "is_read", "-created_at"],
+                name="weather_alert_user_read_idx",
+            ),
+        ]
