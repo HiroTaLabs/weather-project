@@ -1,6 +1,7 @@
 from datetime import timedelta
 from django.conf import settings
 from django.utils import timezone
+from django.core.mail import send_mail
 
 from .models import WeatherAlert
 
@@ -55,3 +56,24 @@ def should_send_alert_email(
         created_at__gte=cutoff,
     ).exists()
     return not already_emailed
+
+
+def send_weather_alert_email(user, city, alert_type: str, temperature_c: float) -> bool:
+    """Send a weather threshold email and return whether delivery succeeded."""
+    label = "Cold / Freezing" if alert_type == WeatherAlert.AlertType.COLD else "Heat"
+    subject = f"Weather Alert ({label}): {city.name}"
+    message = (
+        f"Hello {user.username},\n\n"
+        f"A {label.lower()} alert was triggered for {city.name} "
+        f"({temperature_c:.1f} °C)."
+    )
+
+    from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "from@example.com")
+    sent_count = send_mail(
+        subject=subject,
+        message=message,
+        from_email=from_email,
+        recipient_list=[user.email],
+        fail_silently=False
+    )
+    return sent_count > 0
