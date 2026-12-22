@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import override_settings
 from django.urls import reverse
+from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -86,3 +87,32 @@ class WeatherAlertAPITests(APITestCase):
 
     def _read_url(self, alert_id: int) -> str:
         return reverse("favorite-alert-read", kwargs={"pk": alert_id})
+
+    # ------------------------------------------------------------------
+    # AUTHENTICATION & OWNERSHIP
+    # ------------------------------------------------------------------
+
+    def test_anonymous_requests_return_401(self):
+        """Reject unauthenticated access to list and mark-read endpoints."""
+        self.assertEqual(
+            self.client.get(self.list_url).status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+        self.assertEqual(
+            self.client.post(self._read_url(self.unread_alert_a.pk)).status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+        self.assertEqual(
+            self.client.post(self.read_all_url).status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+
+    def test_list_returns_only_authenticated_user_alerts(self):
+        """Scope GET /alerts/ strictly to the current user's alerts."""
+        self.client.credentials(**auth_headers(self.user_a))
+        response = self.client.get(self.list_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        returned_ids = {item["id"] for item in response.data}
+        self.assertEqual(returned_ids, {self.unread_alert_a.pk, self.read_alert_a.pk})
+        self.assertNotIn(self.unread_alert_b.pk, returned_ids)
