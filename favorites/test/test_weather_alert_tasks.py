@@ -7,6 +7,7 @@ from django.test import TestCase, override_settings
 from favorites.models import FavoriteCity, WeatherAlert
 from favorites.tasks import check_favorite_city_alerts
 from locations.models import City
+from weather.exceptions.exceptions import WeatherProviderError
 
 User = get_user_model()
 
@@ -102,3 +103,42 @@ class WeatherAlertTasksTests(TestCase):
         self.assertNotIn(self.unverified_user.id, alerts_by_user)
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["alice@example.com"])
+
+    def test_partial_provider_error_does_not_fail_batch(self):
+        """Continue processing healthy cities when one city raises WeatherProviderError."""  # noqa: E501
+        FavoriteCity.objects.create(user=self.verified_user, city=self.tabriz)
+
+        def fake_weather(city):
+            if city.pk == self.tehran.pk:
+                raise WeatherProviderError("Provider timeout")
+            return {"temperature": {"current": -4.0}}
+
+        with patch("favorites.tasks.get_current_weather", side_effect=fake_weather):
+            result = check_favorite_city_alerts.delay().get()
+
+        self.assertEqual(result["cities_checked"], 1)
+        self.assertEqual(result["provider_errors"], 1)
+        self.assertEqual(result["alerts_created"], 1)
+
+        alert = WeatherAlert.objects.get()
+        self.assertEqual(alert.user, self.verified_user)
+        self.assertEqual(alert.favorite_city.city, self.tabriz)
+        self.assertEqual(alert.alert_type, WeatherAlert.AlertType.COLD)
+
+    def test_all_provider_errors_triggers_celery_retry(self):
+        """Retry the task when every city lookup fails with WeatherProviderError."""
+        with (
+            patch(
+                "favorites.tasks.get_current_weather",
+                side_effect=WeatherProviderError("Service unavailable"),
+            ),
+            patch.object(
+                check_favorite_city_alerts,
+                "retry",
+                side_effect=RuntimeError("retried"),
+            ) as mocked_retry,
+        ):
+            with self.assertRaisesMessage(RuntimeError, "retried"):
+                check_favorite_city_alerts.run()
+
+        mocked_retry.assert_called_once()
