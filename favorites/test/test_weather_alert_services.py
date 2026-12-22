@@ -63,3 +63,28 @@ class WeatherAlertServicesTests(TestCase):
         self.assertIsNone(alert)
         self.assertEqual(WeatherAlert.objects.count(), 0)
         self.assertEqual(len(mail.outbox), 0)
+
+    def test_verified_user_with_email_opt_in_creates_alert_and_sends_email(self):
+        """Create alert with sent_email=True and send email when eligible."""
+        alert = process_favorite_city_alert(self.fav_a, 35.4)
+
+        self.assertIsNotNone(alert)
+        self.assertEqual(alert.alert_type, WeatherAlert.AlertType.HEAT)
+        self.assertEqual(str(alert.temperature_c), "35.4")
+        self.assertTrue(alert.sent_email)
+        self.assertFalse(alert.is_read)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Tehran", mail.outbox[0].subject)
+        self.assertEqual(mail.outbox[0].to, ["alice@example.com"])
+
+    def test_verified_user_with_email_opt_out_creates_in_app_alert_only(self):
+        """Create in-app alert without sending email when email_weather_updates=False"""
+        self.user.profile.email_weather_updates = False
+        self.user.profile.save(update_fields=["email_weather_updates"])
+
+        alert = process_favorite_city_alert(self.fav_a, -2.0)
+
+        self.assertIsNotNone(alert)
+        self.assertEqual(alert.alert_type, WeatherAlert.AlertType.COLD)
+        self.assertFalse(alert.sent_email)
+        self.assertEqual(len(mail.outbox), 0)
