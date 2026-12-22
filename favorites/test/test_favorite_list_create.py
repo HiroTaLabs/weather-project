@@ -13,6 +13,7 @@ from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from favorites.models import FavoriteCity
+from favorites.throttles import FavoritesWriteThrottle
 from locations.models import City
 
 User = get_user_model()
@@ -24,17 +25,17 @@ LOCMEM_CACHE = {
     }
 }
 
-WRITE_THROTTLE_OVERRIDE = {
-    "DEFAULT_THROTTLE_RATES": {
-        "favorites_write": "3/minute",
-        "weather_anon": "60/minute",
-        "weather_user": "120/minute",
-    }
-}
-
 
 def create_cities(count: int, start_geoname_id: int = 300000) -> list[City]:
-    """Create ``count`` cities with unique ``geoname_id`` values."""
+    """Create ``count`` cities with unique ``geoname_id`` values.
+
+    Args:
+        count: Number of cities to create.
+        start_geoname_id: First geoname identifier to use.
+
+    Returns:
+        The created cities in creation order.
+    """
     return [
         City.objects.create(
             geoname_id=start_geoname_id + i,
@@ -48,16 +49,29 @@ def create_cities(count: int, start_geoname_id: int = 300000) -> list[City]:
 
 
 def auth_headers(user) -> dict:
+    """Return a Bearer ``Authorization`` header for ``user`` (a JWT access token)."""
     token = RefreshToken.for_user(user).access_token
     return {"HTTP_AUTHORIZATION": f"Bearer {token}"}
 
 
-@override_settings(CACHES=LOCMEM_CACHE, REST_FRAMEWORK=WRITE_THROTTLE_OVERRIDE)
+@override_settings(CACHES=LOCMEM_CACHE)
 class FavoriteListCreateAPITests(APITestCase):
     """Tests for ``GET`` and ``POST`` on ``favorite-city-list``."""
 
     def setUp(self):
+        """Create two users and six cities, and relax the write throttle.
+
+        The write throttle is raised to a very high rate so tests that create
+        several favorites are never limited by it. Throttle behavior itself is
+        tested in ``test_favorite_throttles.py``.
+        """
         cache.clear()
+        rate_patcher = patch.object(
+            FavoritesWriteThrottle, "get_rate", new=lambda self: "1000/min"
+        )
+        rate_patcher.start()
+        self.addCleanup(rate_patcher.stop)
+
         self.url = reverse("favorite-city-list")
         self.user_a = User.objects.create_user(
             email="alice@example.com",
@@ -72,13 +86,20 @@ class FavoriteListCreateAPITests(APITestCase):
         self.cities = create_cities(6)
 
     def tearDown(self):
+        """Clear throttle and cache state after each test."""
         cache.clear()
+
+    def _absolute_detail_url(self, favorite_id: int) -> str:
+        """Return the absolute detail URL the API is expected to expose."""
+        relative = reverse("favorite-city-detail", kwargs={"pk": favorite_id})
+        return f"http://testserver{relative}"
 
     # ------------------------------------------------------------------
     # AUTHENTICATION
     # ------------------------------------------------------------------
 
     def test_anonymous_get_and_post_return_401_without_creating(self):
+        """Reject anonymous requests with 401 and create nothing."""
         for method in ("get", "post"):
             with self.subTest(method=method):
                 requester = getattr(self.client, method)
@@ -92,18 +113,19 @@ class FavoriteListCreateAPITests(APITestCase):
         self.assertEqual(FavoriteCity.objects.count(), 0)
 
     def test_invalid_bearer_token_returns_401(self):
+        """Reject a malformed Bearer token with 401."""
         self.client.credentials(HTTP_AUTHORIZATION="Bearer invalid.token.value")
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_disallowed_methods_return_405(self):
+        """Allow only GET and POST on the list route."""
         self.client.credentials(**auth_headers(self.user_a))
         for method in ("put", "patch", "delete"):
             with self.subTest(method=method):
                 response = getattr(self.client, method)(self.url, {}, format="json")
                 self.assertEqual(
-                    response.status_code,
-                    status.HTTP_405_METHOD_NOT_ALLOWED
+                    response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED
                 )
 
     # ------------------------------------------------------------------
@@ -111,6 +133,7 @@ class FavoriteListCreateAPITests(APITestCase):
     # ------------------------------------------------------------------
 
     def test_empty_list_returns_plain_json_list(self):
+        """Return an unpaginated empty JSON list when there are no favorites."""
         self.client.credentials(**auth_headers(self.user_a))
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -118,6 +141,10 @@ class FavoriteListCreateAPITests(APITestCase):
         self.assertEqual(response.data, [])
 
     def test_list_returns_only_current_user_favorites_and_expected_shape(self):
+        """List only the user's own favorites, with the documented fields.
+
+        The weather service must not be called when listing.
+        """
         fav_other = FavoriteCity.objects.create(user=self.user_b, city=self.cities[5])
         fav_a = FavoriteCity.objects.create(user=self.user_a, city=self.cities[0])
 
@@ -138,15 +165,10 @@ class FavoriteListCreateAPITests(APITestCase):
         self.assertNotIn("current_weather", item)
         self.assertEqual(item["id"], fav_a.id)
         self.assertNotEqual(item["id"], fav_other.id)
-
-        expected_detail_url = self.request_abs_detail_url(fav_a.id)
-        self.assertEqual(item["url"], expected_detail_url)
-
-    def request_abs_detail_url(self, fav_id: int) -> str:
-        rel = reverse("favorite-city-detail", kwargs={"pk": fav_id})
-        return f"http://testserver{rel}"
+        self.assertEqual(item["url"], self._absolute_detail_url(fav_a.id))
 
     def test_list_ordering_newest_first_and_tie_breaker_by_id(self):
+        """Order by newest first, breaking equal timestamps by descending ID."""
         older = FavoriteCity.objects.create(user=self.user_a, city=self.cities[0])
         tie_1 = FavoriteCity.objects.create(user=self.user_a, city=self.cities[1])
         tie_2 = FavoriteCity.objects.create(user=self.user_a, city=self.cities[2])
@@ -163,6 +185,7 @@ class FavoriteListCreateAPITests(APITestCase):
         self.assertEqual(ids, [tie_2.id, tie_1.id, older.id])
 
     def test_list_query_count_constant_for_1_and_5_favorites(self):
+        """Keep the query count the same for one and for five favorites."""
         self.client.credentials(**auth_headers(self.user_a))
         FavoriteCity.objects.create(user=self.user_a, city=self.cities[0])
 
@@ -179,26 +202,27 @@ class FavoriteListCreateAPITests(APITestCase):
 
         self.assertEqual(len(q_one.captured_queries), len(q_five.captured_queries))
 
-    @override_settings(
-        REST_FRAMEWORK={
-            "DEFAULT_THROTTLE_RATES": {
-                "favorites_write": "1/minute",
-                "weather_anon": "60/minute",
-                "weather_user": "120/minute",
-            }
-        }
-    )
     def test_repeated_get_requests_are_not_throttled_by_write_throttle(self):
+        """Never apply the write throttle to GET, even at a rate of 1 per minute."""
         self.client.credentials(**auth_headers(self.user_a))
-        for _ in range(5):
-            response = self.client.get(self.url)
-            self.assertEqual(response.status_code, status.HTTP_200_OK)
+        with patch.object(
+            FavoritesWriteThrottle, "get_rate", new=lambda self: "1/min"
+        ):
+            for _ in range(5):
+                response = self.client.get(self.url)
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     # ------------------------------------------------------------------
     # CREATE (POST)
     # ------------------------------------------------------------------
 
     def test_create_favorite_ignores_user_and_readonly_fields(self):
+        """Create the favorite for the request user and ignore read-only input.
+
+        ``user``, ``id``, ``city_name``, ``country``, ``created_at``, and
+        ``url`` in the body must have no effect. The weather service is not
+        called when creating.
+        """
         self.client.credentials(**auth_headers(self.user_a))
         payload = {
             "city": self.cities[0].id,
@@ -221,6 +245,12 @@ class FavoriteListCreateAPITests(APITestCase):
         self.assertEqual(response.data["country"], self.cities[0].country)
 
     def test_invalid_city_values_return_400_under_city_key(self):
+        """Reject every kind of invalid ``city`` value with an error under "city".
+
+        ``fractional_id`` is an existing ID plus 0.5. Without an integer
+        ``pk_field`` on the serializer, DRF truncates it to the existing city
+        and accepts the request, so this case guards against that.
+        """
         self.client.credentials(**auth_headers(self.user_a))
         invalid_cases = [
             ("missing", {}),
@@ -230,7 +260,8 @@ class FavoriteListCreateAPITests(APITestCase):
             ("unknown_id", {"city": 999999}),
             ("zero", {"city": 0}),
             ("negative", {"city": -5}),
-            ("float", {"city": 1.5}),
+            ("fractional_id", {"city": self.cities[0].id + 0.5}),
+            ("boolean", {"city": True}),
             ("list", {"city": [1]}),
         ]
         for label, payload in invalid_cases:
@@ -238,8 +269,12 @@ class FavoriteListCreateAPITests(APITestCase):
                 response = self.client.post(self.url, payload, format="json")
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIn("city", response.data)
+        self.assertEqual(FavoriteCity.objects.count(), 0)
 
-    def test_duplicate_favorite_returns_400_and_other_user_can_favorite_same_city(self):
+    def test_duplicate_favorite_returns_400_and_other_user_can_favorite_same_city(
+        self,
+    ):
+        """Reject a duplicate for the same user but allow it for another user."""
         FavoriteCity.objects.create(user=self.user_a, city=self.cities[0])
 
         self.client.credentials(**auth_headers(self.user_a))
@@ -253,9 +288,7 @@ class FavoriteListCreateAPITests(APITestCase):
 
         self.client.credentials(**auth_headers(self.user_b))
         other_res = self.client.post(
-            self.url,
-            {"city": self.cities[0].id},
-            format="json"
+            self.url, {"city": self.cities[0].id}, format="json"
         )
         self.assertEqual(other_res.status_code, status.HTTP_201_CREATED)
 
@@ -265,6 +298,12 @@ class FavoriteListCreateAPITests(APITestCase):
 
     @patch.object(FavoriteCity, "MAX_FAVORITES_PER_USER", 2)
     def test_limit_enforced_and_duplicate_takes_precedence_over_limit(self):
+        """Enforce the per-user limit (patched to 2) and its edge cases.
+
+        A duplicate city at the limit reports the duplicate error under "city"
+        because ``validate`` runs before ``create``. Deleting a favorite frees
+        a slot, and another user's limit is independent.
+        """
         self.client.credentials(**auth_headers(self.user_a))
 
         r1 = self.client.post(self.url, {"city": self.cities[0].id}, format="json")
@@ -272,32 +311,28 @@ class FavoriteListCreateAPITests(APITestCase):
         self.assertEqual(r1.status_code, status.HTTP_201_CREATED)
         self.assertEqual(r2.status_code, status.HTTP_201_CREATED)
 
-        # Duplicate at limit should report error under "city"
-        # (validate runs before create)
         dup_at_limit = self.client.post(
-            self.url,
-            {"city": self.cities[0].id},
-            format="json"
+            self.url, {"city": self.cities[0].id}, format="json"
         )
         self.assertEqual(dup_at_limit.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("city", dup_at_limit.data)
 
-        # Third distinct city exceeds limit of 2
         r3 = self.client.post(self.url, {"city": self.cities[2].id}, format="json")
         self.assertEqual(r3.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(FavoriteCity.objects.filter(user=self.user_a).count(), 2)
 
-        # Deleting one frees a slot
         FavoriteCity.objects.filter(pk=r1.data["id"]).delete()
         r4 = self.client.post(self.url, {"city": self.cities[2].id}, format="json")
         self.assertEqual(r4.status_code, status.HTTP_201_CREATED)
 
-        # Other user is unaffected
         self.client.credentials(**auth_headers(self.user_b))
-        r_other = self.client.post(self.url, {"city": self.cities[0].id}, format="json")
+        r_other = self.client.post(
+            self.url, {"city": self.cities[0].id}, format="json"
+        )
         self.assertEqual(r_other.status_code, status.HTTP_201_CREATED)
 
     def test_real_limit_is_five(self):
+        """Allow exactly five favorites with the real (unpatched) limit."""
         self.client.credentials(**auth_headers(self.user_a))
         for city in self.cities[:5]:
             res = self.client.post(self.url, {"city": city.id}, format="json")
@@ -312,6 +347,7 @@ class FavoriteListCreateAPITests(APITestCase):
     # ------------------------------------------------------------------
 
     def test_integrity_error_on_create_returns_400_under_city(self):
+        """Turn a database ``IntegrityError`` during create into a 400, not a 500."""
         self.client.credentials(**auth_headers(self.user_a))
         with patch.object(
             FavoriteCity.objects,
@@ -319,37 +355,32 @@ class FavoriteListCreateAPITests(APITestCase):
             side_effect=IntegrityError("duplicate key"),
         ):
             response = self.client.post(
-                self.url,
-                {"city": self.cities[0].id},
-                format="json"
+                self.url, {"city": self.cities[0].id}, format="json"
             )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("city", response.data)
 
     def test_user_row_locked_with_select_for_update_inside_atomic(self):
+        """Lock the user row while creating, so concurrent requests are serialized.
+
+        The test wraps ``select_for_update`` on the user manager with a spy and
+        checks that it was called during a successful POST.
+        """
         self.client.credentials(**auth_headers(self.user_a))
         locked = {"called": False}
 
-        # Spy on select_for_update via get_user_model().objects
-        from django.contrib.auth import get_user_model
-
-        user_model = get_user_model()
-        orig_select_for_update = user_model.objects.select_for_update
+        orig_select_for_update = User.objects.select_for_update
 
         def spy_select_for_update(*args, **kwargs):
             locked["called"] = True
             return orig_select_for_update(*args, **kwargs)
 
         with patch.object(
-            user_model.objects,
-            "select_for_update",
-            side_effect=spy_select_for_update
+            User.objects, "select_for_update", side_effect=spy_select_for_update
         ):
             response = self.client.post(
-                self.url,
-                {"city": self.cities[0].id},
-                format="json"
+                self.url, {"city": self.cities[0].id}, format="json"
             )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
