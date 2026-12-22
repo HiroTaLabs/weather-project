@@ -26,7 +26,10 @@ class FavoriteCitySerializer(serializers.ModelSerializer):
     url = serializers.HyperlinkedIdentityField(
         view_name="favorite-city-detail",
     )
-    city = serializers.PrimaryKeyRelatedField(queryset=City.objects.all())
+    city = serializers.PrimaryKeyRelatedField(
+        queryset=City.objects.all(),
+        pk_field=serializers.IntegerField()
+    )
     city_name = serializers.CharField(source="city.name", read_only=True)
     country = serializers.CharField(source="city.country", read_only=True)
 
@@ -150,7 +153,7 @@ class FavoriteCityDetailSerializer(serializers.ModelSerializer):
         ).data
 
 
-class WeatherAlertSerializer(serializers.models):
+class WeatherAlertSerializer(serializers.ModelSerializer):
     """Serialize in-app weather alerts with optional unit conversion."""
 
     city_id = serializers.IntegerField(source="favorite_city.city_id", read_only=True)
