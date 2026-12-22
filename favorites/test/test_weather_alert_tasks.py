@@ -1,7 +1,11 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.test import TestCase, override_settings
 
-from favorites.models import FavoriteCity
+from favorites.models import FavoriteCity, WeatherAlert
+from favorites.tasks import check_favorite_city_alerts
 from locations.models import City
 
 User = get_user_model()
@@ -64,3 +68,37 @@ class WeatherAlertTasksTests(TestCase):
         FavoriteCity.objects.create(user=self.verified_user, city=self.tehran)
         FavoriteCity.objects.create(user=self.second_verified_user, city=self.tehran)
         FavoriteCity.objects.create(user=self.unverified_user, city=self.tabriz)
+
+    def test_no_verified_favorites_returns_zero_summary(self):
+        """Skip provider calls and return zeros when no verified users have favorites"""
+        FavoriteCity.objects.filter(user__is_verified=True).delete()
+
+        with patch("favorites.tasks.get_current_weather") as mocked_weather:
+            result = check_favorite_city_alerts.delay().get()
+            mocked_weather.assert_not_called()
+
+        self.assertEqual(result, {"cities_checked": 0, "alerts_created": 0})
+        self.assertEqual(WeatherAlert.objects.count(), 0)
+
+    def test_deduplicates_weather_lookup_for_shared_city_and_ignores_unverified(self):
+        """Fetch weather once per unique city and only evaluate verified users."""
+        payload = {"temperature": {"current": 36.5}}
+
+        with patch(
+            "favorites.tasks.get_current_weather", return_value=payload
+        ) as mocked_weather:
+            result = check_favorite_city_alerts.delay().get()
+
+        mocked_weather.assert_called_once_with(self.tehran)
+        self.assertEqual(result["cities_checked"], 1)
+        self.assertEqual(result["provider_errors"], 0)
+        self.assertEqual(result["alerts_created"], 2)
+
+        alerts_by_user = {
+            alert.user_id: alert for alert in WeatherAlert.objects.order_by("id")
+        }
+        self.assertTrue(alerts_by_user[self.verified_user.id].sent_email)
+        self.assertFalse(alerts_by_user[self.second_verified_user.id].sent_email)
+        self.assertNotIn(self.unverified_user.id, alerts_by_user)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["alice@example.com"])
