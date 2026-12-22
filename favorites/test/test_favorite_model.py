@@ -1,18 +1,16 @@
-"""Tests for the FavoriteCity model and its Django admin configuration."""
-
 from datetime import timedelta
+
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.db import IntegrityError, transaction, connection
+from django.db import IntegrityError, connection, transaction
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from locations.models import City
-
 from favorites.models import FavoriteCity
+from locations.models import City
 
 User = get_user_model()
 
@@ -53,22 +51,20 @@ class FavoriteCityModelTests(TestCase):
     """Verify FavoriteCity relationships, constraints, ordering, and deletion."""
 
     def setUp(self):
-        """Create two users and cities used by each model test."""
+        """Create two users and six cities used by each model test."""
         super().setUp()
         cache.clear()
 
         self.user_a = User.objects.create_user(
-          username="Alice",
-          email="Alice123@example.com",
-          password="StrongPassword123!",
+            username="Alice",
+            email="Alice123@example.com",
+            password="StrongPassword123!",
         )
-
         self.user_b = User.objects.create_user(
-          username="Dave",
-          email="Dave123@example.com",
-          password="StrongPassword123!",
+            username="Dave",
+            email="Dave123@example.com",
+            password="StrongPassword123!",
         )
-
         self.cities = create_cities(6)
 
     def tearDown(self):
@@ -77,10 +73,7 @@ class FavoriteCityModelTests(TestCase):
 
     def test_str_representation(self):
         """Format the model using its user and city IDs."""
-        fav = FavoriteCity.objects.create(
-            user=self.user_a,
-            city=self.cities[0],
-        )
+        fav = FavoriteCity.objects.create(user=self.user_a, city=self.cities[0])
         self.assertEqual(str(fav), f"{self.user_a.id} -> {self.cities[0].id}")
 
     def test_related_names(self):
@@ -111,7 +104,7 @@ class FavoriteCityModelTests(TestCase):
         self.assertEqual(self.user_a.favorite_cities.count(), 4)
 
     def test_default_ordering_newest_first_and_tie_breaker_by_id(self):
-        """Order newest favorites first and break equal timestamps by descending ID."""
+        """Order newest first and break equal timestamps by descending ID."""
         older = FavoriteCity.objects.create(user=self.user_a, city=self.cities[0])
         tie_first = FavoriteCity.objects.create(user=self.user_a, city=self.cities[1])
         tie_second = FavoriteCity.objects.create(user=self.user_a, city=self.cities[2])
@@ -173,7 +166,7 @@ class FavoriteCityModelTests(TestCase):
 
 @override_settings(CACHES=LOCMEM_CACHE)
 class FavoriteCityAdminTests(TestCase):
-    """Verify favorite-city admin registration, access, search, and query behavior."""
+    """Verify favorite-city admin registration, access, search, and queries."""
 
     def setUp(self):
         """Create admin roles, cities, and one favorite for admin page tests."""
@@ -212,18 +205,23 @@ class FavoriteCityAdminTests(TestCase):
 
     def test_favorite_city_is_registered_in_admin(self):
         """Register FavoriteCity with the default admin site."""
-        self.assertIn(FavoriteCity, admin.site._registry)
+        self.assertTrue(admin.site.is_registered(FavoriteCity))
 
     def test_superuser_can_access_changelist_add_and_change(self):
-        """Allow a superuser to load favorite list, add, and change pages."""
+        """Allow a superuser to load the list, add, and change pages (HTTP 200)."""
         self.client.force_login(self.superuser)
 
         for url in (self.changelist_url, self.add_url, self.change_url):
-            response = self.client.get(url)
-            self.assertEqual(response.status_code, 200)
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
 
     def test_non_staff_redirected_and_staff_without_perm_gets_403(self):
-        """Require staff status and model permission for favorite admin access."""
+        """Require staff status and model permission for favorite admin access.
+
+        A regular user is redirected to the admin login page. A staff user
+        without any model permission receives HTTP 403.
+        """
         self.client.force_login(self.regular_user)
         response = self.client.get(self.changelist_url)
         self.assertRedirects(
@@ -237,7 +235,11 @@ class FavoriteCityAdminTests(TestCase):
         self.assertEqual(response.status_code, 403)
 
     def test_admin_search_fields(self):
-        """Search favorites by user email/name and city name/country exactly."""
+        """Search favorites by user email/name and city name/country.
+
+        Each configured search term must find exactly the one existing
+        favorite, and an unrelated term must find none.
+        """
         self.client.force_login(self.superuser)
         model_admin = admin.site._registry[FavoriteCity]
 
@@ -254,8 +256,8 @@ class FavoriteCityAdminTests(TestCase):
             self.assertEqual(queryset.count(), 1, msg=f"Search term: {term}")
 
         request = self.client.get(
-            self.changelist_url,
-            {"q": "no-such-match-xyz"}).wsgi_request
+            self.changelist_url, {"q": "no-such-match-xyz"}
+        ).wsgi_request
         queryset, _ = model_admin.get_search_results(
             request, FavoriteCity.objects.all(), "no-such-match-xyz"
         )
@@ -292,6 +294,5 @@ class FavoriteCityAdminTests(TestCase):
         self.assertEqual(response_5.status_code, 200)
 
         self.assertEqual(
-            len(one_row_ctx.captured_queries),
-            len(five_rows_ctx.captured_queries)
+            len(one_row_ctx.captured_queries), len(five_rows_ctx.captured_queries)
         )
