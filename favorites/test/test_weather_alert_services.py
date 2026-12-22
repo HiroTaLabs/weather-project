@@ -1,7 +1,12 @@
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.test import TestCase, override_settings
 
-from favorites.models import FavoriteCity
+from favorites.models import FavoriteCity, WeatherAlert
+from favorites.services import (
+    evaluate_temperature_alert,
+    process_favorite_city_alert,
+)
 from locations.models import City
 
 User = get_user_model()
@@ -42,3 +47,19 @@ class WeatherAlertServicesTests(TestCase):
         )
         self.fav_a = FavoriteCity.objects.create(user=self.user, city=self.city_a)
         self.fav_b = FavoriteCity.objects.create(user=self.user, city=self.city_b)
+
+    def test_evaluate_temperature_alert_thresholds(self):
+        """Map temperatures around freezing and heat thresholds to alert types."""
+        self.assertEqual(evaluate_temperature_alert(-5.0), WeatherAlert.AlertType.COLD)
+        self.assertEqual(evaluate_temperature_alert(0.0), WeatherAlert.AlertType.COLD)
+        self.assertIsNone(evaluate_temperature_alert(15.5))
+        self.assertEqual(evaluate_temperature_alert(30.0), WeatherAlert.AlertType.HEAT)
+        self.assertEqual(evaluate_temperature_alert(42.0), WeatherAlert.AlertType.HEAT)
+
+    def test_normal_temperature_creates_no_alert_or_email(self):
+        """Do not create an alert or send email when temperature is in normal range."""
+        alert = process_favorite_city_alert(self.fav_a, 20.0)
+
+        self.assertIsNone(alert)
+        self.assertEqual(WeatherAlert.objects.count(), 0)
+        self.assertEqual(len(mail.outbox), 0)
