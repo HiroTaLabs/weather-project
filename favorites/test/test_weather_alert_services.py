@@ -1,11 +1,16 @@
+from datetime import timedelta
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from favorites.models import FavoriteCity, WeatherAlert
 from favorites.services import (
     evaluate_temperature_alert,
     process_favorite_city_alert,
+    send_weather_alert_email,
 )
 from locations.models import City
 
@@ -88,3 +93,54 @@ class WeatherAlertServicesTests(TestCase):
         self.assertEqual(alert.alert_type, WeatherAlert.AlertType.COLD)
         self.assertFalse(alert.sent_email)
         self.assertEqual(len(mail.outbox), 0)
+
+    def test_unverified_user_does_not_receive_email(self):
+        """Suppress alert email when user is not verified, even with opt-in enabled."""
+        self.user.is_verified = False
+        self.user.save(update_fields=["is_verified"])
+
+        alert = process_favorite_city_alert(self.fav_a, 38.0)
+
+        self.assertIsNotNone(alert)
+        self.assertFalse(alert.sent_email)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_cooldown_prevents_duplicate_alert_and_allows_other_city(self):
+        """Deduplicate alerts within cooldown per favorite city, but not across cities."""  # noqa: E501
+        first = process_favorite_city_alert(self.fav_a, 33.0, cooldown_hours=12)
+        duplicate = process_favorite_city_alert(self.fav_a, 34.0, cooldown_hours=12)
+        other_city = process_favorite_city_alert(self.fav_b, 33.0, cooldown_hours=12)
+
+        self.assertIsNotNone(first)
+        self.assertIsNone(duplicate)
+        self.assertIsNotNone(other_city)
+        self.assertEqual(WeatherAlert.objects.count(), 2)
+        self.assertEqual(len(mail.outbox), 2)
+
+    def test_alert_is_created_again_after_cooldown_expires(self):
+        """Allow a new alert and email once the cooldown window has passed."""
+        first = process_favorite_city_alert(self.fav_a, 33.0, cooldown_hours=12)
+        expired_at = timezone.now() - timedelta(hours=13)
+        WeatherAlert.objects.filter(pk=first.pk).update(created_at=expired_at)
+
+        second = process_favorite_city_alert(self.fav_a, 36.0, cooldown_hours=12)
+
+        self.assertIsNotNone(second)
+        self.assertNotEqual(second.pk, first.pk)
+        self.assertEqual(WeatherAlert.objects.count(), 2)
+        self.assertEqual(len(mail.outbox), 2)
+
+    def test_send_weather_alert_email_handles_smtp_failure_gracefully(self):
+        """Return False and keep sent_email=False when send_mail raises."""
+        with patch(
+            "favorites.services.send_mail",
+            side_effect=RuntimeError("SMTP down")
+        ):
+            result = send_weather_alert_email(
+                self.user, self.city_a, WeatherAlert.AlertType.COLD, -4.0
+            )
+            self.assertFalse(result)
+
+            alert = process_favorite_city_alert(self.fav_a, -4.0)
+            self.assertIsNotNone(alert)
+            self.assertFalse(alert.sent_email)
