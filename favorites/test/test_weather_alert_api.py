@@ -116,3 +116,31 @@ class WeatherAlertAPITests(APITestCase):
         returned_ids = {item["id"] for item in response.data}
         self.assertEqual(returned_ids, {self.unread_alert_a.pk, self.read_alert_a.pk})
         self.assertNotIn(self.unread_alert_b.pk, returned_ids)
+
+    def test_mark_read_rejects_other_users_alert_with_404(self):
+        """Prevent a user from marking another user's alert as read."""
+        self.client.credentials(**auth_headers(self.user_a))
+        response = self.client.post(self._read_url(self.unread_alert_b.pk))
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.unread_alert_b.refresh_from_db()
+        self.assertFalse(self.unread_alert_b.is_read)
+
+    # ------------------------------------------------------------------
+    # FILTERING & UNIT CONVERSION
+    # ------------------------------------------------------------------
+
+    def test_list_filters_by_is_read(self):
+        """Support ?is_read=false and ?is_read=true query filtering."""
+        self.client.credentials(**auth_headers(self.user_a))
+
+        unread_res = self.client.get(self.list_url, {"is_read": "false"})
+        self.assertEqual(unread_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [row["id"] for row in unread_res.data],
+            [self.unread_alert_a.pk]
+        )
+
+        read_res = self.client.get(self.list_url, {"is_read": "true"})
+        self.assertEqual(read_res.status_code, status.HTTP_200_OK)
+        self.assertEqual([row["id"] for row in read_res.data], [self.read_alert_a.pk])
