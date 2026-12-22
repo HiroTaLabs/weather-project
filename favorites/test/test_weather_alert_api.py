@@ -158,3 +158,46 @@ class WeatherAlertAPITests(APITestCase):
         self.assertEqual(float(item["temperature_c"]), 35.0)
         self.assertEqual(item["temperature"], 95.0)
         self.assertEqual(item["unit"], "°F")
+
+    # ------------------------------------------------------------------
+    # MARK AS READ
+    # ------------------------------------------------------------------
+
+    def test_mark_single_alert_as_read_is_idempotent(self):
+        """Mark a single alert as read and keep 200 on repeated POST calls."""
+        self.client.credentials(**auth_headers(self.user_a))
+        url = self._read_url(self.unread_alert_a.pk)
+
+        first = self.client.post(url)
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertTrue(first.data["is_read"])
+
+        second = self.client.post(url)
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertTrue(second.data["is_read"])
+
+        self.unread_alert_a.refresh_from_db()
+        self.assertTrue(self.unread_alert_a.is_read)
+
+    def test_mark_all_alerts_as_read_only_affects_current_user(self):
+        """Mark only the authenticated user's unread alerts as read."""
+        extra_unread = WeatherAlert.objects.create(
+            user=self.user_a,
+            favorite_city=self.fav_a,
+            alert_type=WeatherAlert.AlertType.HEAT,
+            temperature_c=33.0,
+            is_read=False,
+        )
+
+        self.client.credentials(**auth_headers(self.user_a))
+        response = self.client.post(self.read_all_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data, {"updated": 2})
+
+        self.unread_alert_a.refresh_from_db()
+        extra_unread.refresh_from_db()
+        self.unread_alert_b.refresh_from_db()
+        self.assertTrue(self.unread_alert_a.is_read)
+        self.assertTrue(extra_unread.is_read)
+        self.assertFalse(self.unread_alert_b.is_read)
