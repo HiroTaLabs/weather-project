@@ -157,4 +157,4 @@ class WeatherAlertAPITests(APITestCase):
         item = response.data[0]
         self.assertEqual(float(item["temperature_c"]), 35.0)
         self.assertEqual(item["temperature"], 95.0)
-        self.assertEqual(item["unit"], "F")
+        self.assertEqual(item["unit"], "°F")
