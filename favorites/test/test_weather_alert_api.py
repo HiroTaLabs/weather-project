@@ -144,3 +144,17 @@ class WeatherAlertAPITests(APITestCase):
         read_res = self.client.get(self.list_url, {"is_read": "true"})
         self.assertEqual(read_res.status_code, status.HTTP_200_OK)
         self.assertEqual([row["id"] for row in read_res.data], [self.read_alert_a.pk])
+
+    def test_list_converts_temperature_using_units_query_param(self):
+        """Convert temperature_c to imperial when ?units=imperial is requested."""
+        self.client.credentials(**auth_headers(self.user_a))
+        response = self.client.get(
+            self.list_url,
+            {"is_read": "false", "units": "imperial"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        item = response.data[0]
+        self.assertEqual(float(item["temperature_c"]), 35.0)
+        self.assertEqual(item["temperature"], 95.0)
+        self.assertEqual(item["unit"], "F")
