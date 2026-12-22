@@ -106,3 +106,23 @@ class WeatherAlertModelTests(TestCase):
             WeatherAlert.objects.filter(user=self.user).values_list("id", flat=True)
         )
         self.assertEqual(ids, [tie_2.id, tie_1.id, self.alert.id, older.id])
+
+    def test_cascade_delete_on_user_and_favorite_city(self):
+        """Delete alerts when their user or favorite_city is removed."""
+        other_fav = FavoriteCity.objects.create(
+            user=self.other_user,
+            city=self.city,
+        )
+        other_alert = WeatherAlert.objects.create(
+            user=self.other_user,
+            favorite_city=other_fav,
+            alert_type=WeatherAlert.AlertType.HEAT,
+            temperature_c=31.0,
+        )
+
+        self.favorite.delete()
+        self.assertFalse(WeatherAlert.objects.filter(pk=self.alert.pk).exists())
+        self.assertTrue(WeatherAlert.objects.filter(pk=other_alert.pk).exists())
+
+        self.other_user.delete()
+        self.assertFalse(WeatherAlert.objects.filter(pk=other_alert.pk).exists())
