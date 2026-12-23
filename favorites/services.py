@@ -11,6 +11,14 @@ logger = logging.getLogger(__name__)
 
 
 def evaluate_temperature_alert(temperature_c: float) -> str | None:
+    """Determine whether a Celsius temperature meets a configured alert limit.
+
+    Args:
+        temperature_c: Current city temperature in degrees Celsius.
+
+    Returns:
+        The cold or heat alert type when a threshold is reached; otherwise None.
+    """
     freezing_c = getattr(settings, "WEATHER_ALERT_FREEZING_C", 0.0)
     heat_c = getattr(settings, "WEATHER_ALERT_HEAT_C", 30.0)
 
@@ -30,6 +38,18 @@ def _has_recent_alert(
     *,
     sent_email_only: bool = False,
 ) -> bool:
+    """Check for a matching alert within the cooldown window.
+
+    Args:
+        user: Owner whose alerts should be checked.
+        favorite_city: Favorite-city record associated with the alert.
+        alert_type: Cold or heat alert type to match.
+        cooldown_hours: Age limit, in hours, for an alert considered recent.
+        sent_email_only: If true, only match alerts whose email was sent.
+
+    Returns:
+        True when a matching alert exists in the configured time window.
+    """
     cutoff = timezone.now() - timedelta(hours=cooldown_hours)
     filters = {
         "user": user,
@@ -43,22 +63,22 @@ def _has_recent_alert(
 
 
 def should_create_alert(
-    user,
-    favorite_city,
-    alert_type: str,
-    cooldown_hours: int = 12
+    user, favorite_city, alert_type: str, cooldown_hours: int = 12
 ) -> bool:
+    """Return whether cooldown rules allow creating this alert type."""
     return not _has_recent_alert(
         user, favorite_city, alert_type, cooldown_hours=cooldown_hours
     )
 
 
 def should_send_alert_email(
-    user,
-    favorite_city,
-    alert_type: str,
-    cooldown_hours: int = 12
+    user, favorite_city, alert_type: str, cooldown_hours: int = 12
 ) -> bool:
+    """Check verification, email preferences, and sent-alert cooldowns.
+
+    Returns true only for verified users who enabled weather emails and do not
+    already have a recently emailed alert of this type for this favorite city.
+    """
     profile = getattr(user, "profile", None)
     if not getattr(user, "is_verified", False):
         return False
@@ -74,7 +94,20 @@ def should_send_alert_email(
 
 
 def send_weather_alert_email(user, city, alert_type: str, temperature_c: float) -> bool:
-    """Send a weather threshold email and return whether delivery succeeded."""
+    """Send a weather-alert email and report whether the backend accepted it.
+
+    Missing email addresses and delivery exceptions result in False. Failures
+    are logged without including the message content or recipient address.
+
+    Args:
+        user: Alert recipient.
+        city: City associated with the alert.
+        alert_type: Cold or heat alert classification.
+        temperature_c: Triggering temperature in degrees Celsius.
+
+    Returns:
+        True if Django's mail backend reports a successfully sent message.
+    """
     if not getattr(user, "email", None):
         return False
 
@@ -111,7 +144,21 @@ def process_favorite_city_alert(
     temperature_c: float,
     cooldown_hours: int = 12,
 ) -> WeatherAlert | None:
-    """Evaluate temperature, deduplicate alerts, and optionally send email."""
+    """Evaluate a favorite city's temperature and create/send an alert if needed.
+
+    Temperatures outside configured thresholds are ignored. Matching alerts
+    within the cooldown are not duplicated. When the user's profile permits
+    email delivery, a notification is attempted and the alert's ``sent_email``
+    flag is updated after successful delivery.
+
+    Args:
+        favorite_city: Favorite-city record and alert owner.
+        temperature_c: Current temperature in degrees Celsius.
+        cooldown_hours: Minimum interval between equivalent alerts.
+
+    Returns:
+        The created ``WeatherAlert`` or None if no alert should be created.
+    """
     alert_type = evaluate_temperature_alert(temperature_c)
     if alert_type is None:
         return None
@@ -123,7 +170,7 @@ def process_favorite_city_alert(
         user=user,
         favorite_city=favorite_city,
         alert_type=alert_type,
-        cooldown_hours=cooldown_hours
+        cooldown_hours=cooldown_hours,
     ):
         return None
 
@@ -136,10 +183,7 @@ def process_favorite_city_alert(
     )
 
     if should_send_alert_email(
-        user,
-        favorite_city,
-        alert_type,
-        cooldown_hours=cooldown_hours
+        user, favorite_city, alert_type, cooldown_hours=cooldown_hours
     ):
         sent = send_weather_alert_email(user, city, alert_type, temperature_c)
         if sent:
