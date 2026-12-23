@@ -352,3 +352,42 @@ class ProfileSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+    def validate_email(self, value):
+        normalized = value.strip().lower()
+        user = self.instance.user
+        exists = (
+            User.objects.filter(email__iexact=normalized).exclude(pk=user.pk).exists()
+        )
+        if exists:
+            raise serializers.ValidationError("This email address is already in use.")
+
+        return normalized
+
+    def update(self, instance, validated_data):
+        user_data = validated_data.pop("user", {})
+        user = instance.user
+        user_fields_to_update = []
+
+        if "first_name" in user_data:
+            user.first_name = user_data["first_name"]
+            user_fields_to_update.append("first_name")
+
+        if "last_name" in user_data:
+            user.first_name = user_data["last_name"]
+            user_fields_to_update.append("last_name")
+
+        email_changed = False
+
+        if "email" in user_data and user_data["email"] != user.email.lower():
+            user.email = user_data["email"]
+            user.is_verified = False
+            user_fields_to_update.extend(["email", "is_verified"])
+            email_changed = True
+
+        if user_fields_to_update:
+            user.save(update_fields=user_fields_to_update)
+
+        profile = super().update(instance, validated_data)
+        self.context["email_changed"] = email_changed
+        return profile
