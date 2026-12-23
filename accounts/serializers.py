@@ -320,7 +320,7 @@ class SendActivationSerializer(serializers.Serializer):
 class ProfileSerializer(serializers.ModelSerializer):
     """Read and update the authenticated user's profile and weather preferences."""
     username = serializers.CharField(source="user.username", read_only=True)
-    email = serializers.EmailField(source="user.email", read_only=True)
+    email = serializers.EmailField(source="user.email", required=False)
     first_name = serializers.CharField(
         source="user.first_name", required=False, allow_blank=True, max_length=150
     )
@@ -374,11 +374,10 @@ class ProfileSerializer(serializers.ModelSerializer):
             user_fields_to_update.append("first_name")
 
         if "last_name" in user_data:
-            user.first_name = user_data["last_name"]
+            user.last_name = user_data["last_name"]
             user_fields_to_update.append("last_name")
 
         email_changed = False
-
         if "email" in user_data and user_data["email"] != user.email.lower():
             user.email = user_data["email"]
             user.is_verified = False
@@ -390,4 +389,5 @@ class ProfileSerializer(serializers.ModelSerializer):
 
         profile = super().update(instance, validated_data)
         self.context["email_changed"] = email_changed
+        self.context["user"] = user
         return profile
