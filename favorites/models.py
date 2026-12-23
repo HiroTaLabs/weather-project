@@ -39,9 +39,17 @@ class FavoriteCity(models.Model):
 
 
 class WeatherAlert(models.Model):
-    """Store in-app weather threshold alerts and email delivery status."""
+    """Record a temperature alert for a user's favorite city.
+
+    Alerts are associated with both their owner and a favorite-city record,
+    store the triggering temperature in Celsius, and track email delivery and
+    read status. Newest alerts appear first; the composite index supports a
+    user's unread-alert queries ordered by creation time.
+    """
 
     class AlertType(models.TextChoices):
+        """Kinds of temperature events that can trigger an alert."""
+
         COLD = "C", "Cold"
         HEAT = "H", "Heat"
 
