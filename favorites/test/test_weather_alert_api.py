@@ -137,8 +137,7 @@ class WeatherAlertAPITests(APITestCase):
         unread_res = self.client.get(self.list_url, {"is_read": "false"})
         self.assertEqual(unread_res.status_code, status.HTTP_200_OK)
         self.assertEqual(
-            [row["id"] for row in unread_res.data],
-            [self.unread_alert_a.pk]
+            [row["id"] for row in unread_res.data], [self.unread_alert_a.pk]
         )
 
         read_res = self.client.get(self.list_url, {"is_read": "true"})

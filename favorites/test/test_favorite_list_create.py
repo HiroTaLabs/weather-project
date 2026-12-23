@@ -205,9 +205,7 @@ class FavoriteListCreateAPITests(APITestCase):
     def test_repeated_get_requests_are_not_throttled_by_write_throttle(self):
         """Never apply the write throttle to GET, even at a rate of 1 per minute."""
         self.client.credentials(**auth_headers(self.user_a))
-        with patch.object(
-            FavoritesWriteThrottle, "get_rate", new=lambda self: "1/min"
-        ):
+        with patch.object(FavoritesWriteThrottle, "get_rate", new=lambda self: "1/min"):
             for _ in range(5):
                 response = self.client.get(self.url)
                 self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -326,9 +324,7 @@ class FavoriteListCreateAPITests(APITestCase):
         self.assertEqual(r4.status_code, status.HTTP_201_CREATED)
 
         self.client.credentials(**auth_headers(self.user_b))
-        r_other = self.client.post(
-            self.url, {"city": self.cities[0].id}, format="json"
-        )
+        r_other = self.client.post(self.url, {"city": self.cities[0].id}, format="json")
         self.assertEqual(r_other.status_code, status.HTTP_201_CREATED)
 
     def test_real_limit_is_five(self):

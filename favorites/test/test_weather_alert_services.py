@@ -133,8 +133,7 @@ class WeatherAlertServicesTests(TestCase):
     def test_send_weather_alert_email_handles_smtp_failure_gracefully(self):
         """Return False and keep sent_email=False when send_mail raises."""
         with patch(
-            "favorites.services.send_mail",
-            side_effect=RuntimeError("SMTP down")
+            "favorites.services.send_mail", side_effect=RuntimeError("SMTP down")
         ):
             result = send_weather_alert_email(
                 self.user, self.city_a, WeatherAlert.AlertType.COLD, -4.0

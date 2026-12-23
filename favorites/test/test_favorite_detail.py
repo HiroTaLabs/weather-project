@@ -228,9 +228,7 @@ class FavoriteDetailAPITests(APITestCase):
         self.client.credentials(**auth_headers(self.user_a))
         payload = sample_normalized_weather(self.city_a)
 
-        with patch(
-            "favorites.serializers.get_current_weather", return_value=payload
-        ):
+        with patch("favorites.serializers.get_current_weather", return_value=payload):
             # Default metric.
             res_default = self.client.get(self.url_a)
             self.assertEqual(
@@ -387,9 +385,7 @@ class FavoriteDetailAPITests(APITestCase):
         self.client.credentials(**auth_headers(self.user_a))
         payload = sample_normalized_weather(self.city_a)
 
-        with patch(
-            "favorites.serializers.get_current_weather", return_value=payload
-        ):
+        with patch("favorites.serializers.get_current_weather", return_value=payload):
             with CaptureQueriesContext(connection) as ctx:
                 res = self.client.get(self.url_a)
 
