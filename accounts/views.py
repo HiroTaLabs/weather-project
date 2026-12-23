@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
 from django.urls import reverse
+from django.conf import settings
 
 from rest_framework.views import APIView
 from rest_framework import generics
@@ -10,6 +11,10 @@ from rest_framework import status
 from rest_framework_simplejwt import tokens
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.token_blacklist.models import (
+    BlacklistedToken,
+    OutstandingToken,
+)
 
 from .serializers import (
     ChangePasswordSerializer,
@@ -18,9 +23,12 @@ from .serializers import (
     LogoutSerializer,
     ResetPasswordConfirmSerializer,
     SendActivationSerializer,
+    ProfileSerializer
 )
 
+from .models import Profile
 from .tokens import PasswordResetToken, SendActivationToken
+
 from .throttles import (
     ActivationConfirmIPThrottle,
     ActivationEmailByIPThrottle,
@@ -333,3 +341,35 @@ class ConfirmApiViewActivation(APIView):
             {"details": "Your account has been verified successfully."},
             status=status.HTTP_200_OK,
         )
+
+
+class ProfileRetrieveUpdateView(generics.RetrieveUpdateAPIView):
+    """Retrieve or update the authenticated user's profile and preferences."""
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = ProfileSerializer
+
+    def get_object(self):
+        return Profile.objects.select_related("user", "city").get_or_create(
+            user=self.request.user
+        )[0]
+
+    def perform_update(self, serializer):
+        profile = serializer.save()
+        if serializer.context.get("email_changed"):
+            user = profile.user
+
+            for token in OutstandingToken.objects.filter(user=user):
+                BlacklistedToken.objects.get_or_create(token=token)
+
+            activation_token = SendActivationToken.for_user(user=user)
+            activation_path = reverse(
+                "activation-confirm", kwargs={"token": str(activation_token)}
+            )
+            send_mail(
+                "Verify your Weather API email address",
+                self.request.build_absolute_uri(activation_path),
+                getattr(settings, "DEFAULT_FROM_EMAIL", "from@example.com"),
+                [user.email],
+                fail_silently=False,
+            )
