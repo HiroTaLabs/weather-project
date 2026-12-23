@@ -9,7 +9,7 @@ from rest_framework_simplejwt.tokens import RefreshToken, UntypedToken
 from rest_framework_simplejwt.exceptions import TokenError
 
 
-from .models import CustomUser
+from .models import CustomUser, Profile
 
 User = get_user_model()
 
@@ -315,3 +315,40 @@ class SendActivationSerializer(serializers.Serializer):
             )
 
         return attrs
+
+
+class ProfileSerializer(serializers.ModelSerializer):
+    """Read and update the authenticated user's profile and weather preferences."""
+    username = serializers.CharField(source="user.username", read_only=True)
+    email = serializers.EmailField(source="user.email", read_only=True)
+    first_name = serializers.CharField(
+        source="user.first_name", required=False, allow_blank=True, max_length=150
+    )
+    last_name = serializers.CharField(
+        source="user.last_name", required=False, allow_blank=True, max_length=150
+    )
+    is_verified = serializers.EmailField(source="user.is_verified", read_only=True)
+
+    class Meta:
+        model = Profile
+        fields = [
+            "user",
+            "username",
+            "email",
+            "first_name",
+            "last_name",
+            "is_verified",
+            "city",
+            "email_weather_updates",
+            "preferred_units",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "user",
+            "username",
+            "is_verified",
+            "city",
+            "created_at",
+            "updated_at",
+        ]
