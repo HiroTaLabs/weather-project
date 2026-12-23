@@ -13,7 +13,7 @@ from .permissions import IsOwner
 from .serializers import (
     FavoriteCitySerializer,
     FavoriteCityDetailSerializer,
-    WeatherAlertSerializer
+    WeatherAlertSerializer,
 )
 from .throttles import FavoritesWriteThrottle
 
@@ -31,9 +31,8 @@ class FavoriteCityListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         """Return only this user's favorites with city relations preloaded."""
-        return (
-            FavoriteCity.objects.filter(user=self.request.user)
-            .select_related("city")
+        return FavoriteCity.objects.filter(user=self.request.user).select_related(
+            "city"
         )
 
     def get_throttles(self):
@@ -56,9 +55,8 @@ class FavoriteCityDetailView(generics.RetrieveDestroyAPIView):
 
     def get_queryset(self):
         """Limit object lookup to the request user and preload the city."""
-        return (
-            FavoriteCity.objects.filter(user=self.request.user)
-            .select_related("city")
+        return FavoriteCity.objects.filter(user=self.request.user).select_related(
+            "city"
         )
 
     def get_throttles(self):
@@ -90,15 +88,21 @@ class FavoriteCityDetailView(generics.RetrieveDestroyAPIView):
 
 
 class WeatherAlertListView(generics.ListAPIView):
-    """List weather alerts belonging to the authenticated user."""
+    """List the authenticated user's alerts, optionally filtered by read state.
+
+    The queryset is user-scoped and preloads favorite/city relations. The
+    ``is_read`` query parameter accepts true/1 or false/0; other values leave
+    the list unfiltered. A ``units`` query value is passed to the serializer
+    for display-temperature formatting.
+    """
 
     permission_classes = [IsAuthenticated]
     serializer_class = WeatherAlertSerializer
 
     def get_queryset(self):
-        qs = (
-            WeatherAlert.objects.filter(user=self.request.user)
-            .select_related("favorite_city__city")
+        """Return only this user's alerts with their favorite cities loaded."""
+        qs = WeatherAlert.objects.filter(user=self.request.user).select_related(
+            "favorite_city__city"
         )
         is_read = self.request.query_params.get("is_read")
         if is_read is not None:
@@ -110,6 +114,7 @@ class WeatherAlertListView(generics.ListAPIView):
         return qs
 
     def get_serializer_context(self):
+        """Pass an optional response-unit override to the alert serializer."""
         context = super().get_serializer_context()
         units = self.request.query_params.get("units")
         if units:
@@ -118,11 +123,12 @@ class WeatherAlertListView(generics.ListAPIView):
 
 
 class WeatherAlertMarkReadView(APIView):
-    """Mark a single owned weather alert as read."""
+    """Mark one of the authenticated user's weather alerts as read."""
 
     permission_classes = [IsAuthenticated, IsOwner]
 
     def post(self, request, pk):
+        """Set the alert's read flag and return its serialized representation."""
         alert = get_object_or_404(WeatherAlert, pk=pk, user=request.user)
         self.check_object_permissions(request, alert)
         if not alert.is_read:
@@ -135,12 +141,13 @@ class WeatherAlertMarkReadView(APIView):
 
 
 class WeatherAlertMarkAllReadView(APIView):
-    """Mark all unread weather alerts of the authenticated user as read."""
+    """Mark all unread weather alerts belonging to the request user as read."""
 
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        updated = WeatherAlert.objects.filter(
-            user=request.user, is_read=False
-        ).update(is_read=True)
+        """Update unread alerts in one query and return the number changed."""
+        updated = WeatherAlert.objects.filter(user=request.user, is_read=False).update(
+            is_read=True
+        )
         return Response({"updated": updated}, status=status.HTTP_200_OK)
