@@ -1,3 +1,5 @@
+"""Celery tasks for periodically checking favorite-city weather alerts."""
+
 import logging
 
 from celery import shared_task
@@ -12,10 +14,25 @@ logger = logging.getLogger(__name__)
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=60)
 def check_favorite_city_alerts(self):
-    """Evaluate favorite cities for verified users and trigger alerts."""
+    """Check verified users' favorite cities and create eligible alerts.
+
+    Weather is fetched once per unique city, then evaluated for every favorite
+    associated with that city. Provider failures are logged and skipped when
+    other lookups succeed. If all lookups fail, the task retries up to three
+    times with the configured delay.
+
+    Returns:
+        A summary containing the number of cities checked, provider errors,
+        and alerts created. An empty set of eligible favorites returns zeroes.
+
+    Raises:
+        celery.exceptions.Retry: When every weather lookup fails and Celery
+            schedules another attempt.
+    """
     favorites = list(
-        FavoriteCity.objects.filter(user__is_verified=True)
-        .select_related("user", "user__profile", "city")
+        FavoriteCity.objects.filter(user__is_verified=True).select_related(
+            "user", "user__profile", "city"
+        )
     )
     if not favorites:
         return {"cities_checked": 0, "alerts_created": 0}
