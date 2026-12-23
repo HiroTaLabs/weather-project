@@ -12,7 +12,6 @@ from weather.units import UNIT_LABELS, UnitSystem, convert_temperature
 
 from .models import FavoriteCity, WeatherAlert
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -23,12 +22,12 @@ class FavoriteCitySerializer(serializers.ModelSerializer):
     creation timestamp are output fields. Duplicate favorites are rejected,
     and creation enforces the per-user favorite limit transactionally.
     """
+
     url = serializers.HyperlinkedIdentityField(
         view_name="favorite-city-detail",
     )
     city = serializers.PrimaryKeyRelatedField(
-        queryset=City.objects.all(),
-        pk_field=serializers.IntegerField()
+        queryset=City.objects.all(), pk_field=serializers.IntegerField()
     )
     city_name = serializers.CharField(source="city.name", read_only=True)
     country = serializers.CharField(source="city.country", read_only=True)
@@ -154,7 +153,13 @@ class FavoriteCityDetailSerializer(serializers.ModelSerializer):
 
 
 class WeatherAlertSerializer(serializers.ModelSerializer):
-    """Serialize in-app weather alerts with optional unit conversion."""
+    """Serialize an alert with city metadata and a display-unit temperature.
+
+    The stored temperature remains in Celsius. The additional ``temperature``
+    and ``unit`` fields are derived using the explicitly supplied unit system,
+    the request user's profile preference, or metric as a fallback. All fields
+    are read-only to API clients.
+    """
 
     city_id = serializers.IntegerField(source="favorite_city.city_id", read_only=True)
     city_name = serializers.CharField(source="favorite_city.city.name", read_only=True)
@@ -163,6 +168,8 @@ class WeatherAlertSerializer(serializers.ModelSerializer):
     unit = serializers.SerializerMethodField()
 
     class Meta:
+        """Expose alert, favorite-city, and formatted temperature fields."""
+
         model = WeatherAlert
         fields = [
             "id",
@@ -181,6 +188,7 @@ class WeatherAlertSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def _resolve_units(self) -> str:
+        """Choose units from serializer context, profile preference, or metric."""
         units = self.context.get("units")
         if units in (UnitSystem.METRIC, UnitSystem.IMPERIAL):
             return units
@@ -191,10 +199,12 @@ class WeatherAlertSerializer(serializers.ModelSerializer):
         return UnitSystem.METRIC
 
     def get_temperature(self, obj):
+        """Return the stored Celsius temperature converted and rounded for display."""
         system = self._resolve_units()
         converted = convert_temperature(float(obj.temperature_c), system)
         return round(converted, 1) if converted is not None else None
 
     def get_unit(self, obj):
+        """Return the display label matching the converted temperature value."""
         system = self._resolve_units()
         return UNIT_LABELS[system]["temperature"]
