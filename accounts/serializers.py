@@ -8,6 +8,9 @@ from django.contrib.auth.password_validation import validate_password
 from rest_framework_simplejwt.tokens import RefreshToken, UntypedToken
 from rest_framework_simplejwt.exceptions import TokenError
 
+from locations.models import City
+from weather.serializers import WeatherCitySerializer
+
 
 from .models import CustomUser, Profile
 
@@ -328,6 +331,12 @@ class ProfileSerializer(serializers.ModelSerializer):
         source="user.last_name", required=False, allow_blank=True, max_length=150
     )
     is_verified = serializers.EmailField(source="user.is_verified", read_only=True)
+    city = serializers.PrimaryKeyRelatedField(
+        queryset=City.objects.all(),
+        required=False,
+        allow_null=True
+    )
+    city_detail = WeatherCitySerializer(source="city", read_only=True)
 
     class Meta:
         model = Profile
@@ -339,6 +348,7 @@ class ProfileSerializer(serializers.ModelSerializer):
             "last_name",
             "is_verified",
             "city",
+            "city_detail",
             "email_weather_updates",
             "preferred_units",
             "created_at",
@@ -348,7 +358,7 @@ class ProfileSerializer(serializers.ModelSerializer):
             "user",
             "username",
             "is_verified",
-            "city",
+            "city_detail",
             "created_at",
             "updated_at",
         ]
