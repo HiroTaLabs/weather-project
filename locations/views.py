@@ -11,9 +11,11 @@ class CityPagination(PageNumberPagination):
 
 
 class CityListView(generics.ListAPIView):
-    queryset = City.objects.order_by("name", "id")
     serializer_class = CitySerializer
     permission_classes = [AllowAny]
     pagination_class = CityPagination
     filter_backends = [filters.SearchFilter]
-    search_fields = ["^name"]
+    search_fields = ["^name", "country"]
+
+    def get_queryset(self):
+        return City.objects.only("id", "name", "country").order_by("name", "id")
