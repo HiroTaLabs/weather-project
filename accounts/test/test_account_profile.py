@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import override_settings
 from django.urls import reverse
+from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -29,6 +30,7 @@ def auth_headers(user) -> dict:
 )
 class AccountProfileAPITests(APITestCase):
     """Tests for GET/PATCH /api/accounts/profile/ and related flows."""
+
     def setUp(self):
         cache.clear()
         self.url = reverse("profile")
@@ -63,3 +65,32 @@ class AccountProfileAPITests(APITestCase):
 
     def tearDown(self):
         cache.clear()
+
+    # ------------------------------------------------------------------
+    # AUTHENTICATION & READ
+    # ------------------------------------------------------------------
+
+    def test_anonymous_get_and_patch_return_401(self):
+        """Reject unauthenticated profile reads and updates."""
+        self.assertEqual(
+            self.client.get(self.url).status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+        self.assertEqual(
+            self.client.patch(
+                self.url, {"email_weather_updates": True}, format="json"
+            ).status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+
+    def test_get_profile_returns_current_user_data_and_profile(self):
+        """Return the authenticated user's identity and weather preferences."""
+        self.client.credentials(**auth_headers(self.user_a))
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["username"], "alice")
+        self.assertEqual(response.data["email"], "alice@example.com")
+        self.assertTrue(response.data["is_verified"])
+        self.assertIn("preferred_units", response.data)
+        self.assertIn("email_weather_updates", response.data)
