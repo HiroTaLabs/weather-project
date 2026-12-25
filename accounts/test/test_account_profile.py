@@ -5,6 +5,10 @@ from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
+from rest_framework_simplejwt.token_blacklist.models import (
+    BlacklistedToken,
+    OutstandingToken,
+)
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from locations.models import City
@@ -137,3 +141,59 @@ class AccountProfileAPITests(APITestCase):
         res_city = self.client.patch(self.url, {"city": 999999}, format="json")
         self.assertEqual(res_city.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("city", res_city.data)
+
+    # ------------------------------------------------------------------
+    # EMAIL CHANGE, RE-VERIFICATION & TOKEN BLACKLISTING
+    # ------------------------------------------------------------------
+
+    def test_patch_rejects_duplicate_email_case_insensitively(self):
+        """Reject an email already owned by another user with 400."""
+        self.client.credentials(**auth_headers(self.user_a))
+        response = self.client.patch(
+            self.url, {"email": "BOB@example.com"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("email", response.data)
+        self.user_a.refresh_from_db()
+        self.assertEqual(self.user_a.email, "alice@example.com")
+
+    def test_patch_same_email_does_not_reset_verification_or_send_mail(self):
+        """Keep is_verified=True and send no email when submitted email matches."""
+        self.client.credentials(**auth_headers(self.user_a))
+        response = self.client.patch(
+            self.url, {"email": "alice@example.com"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user_a.refresh_from_db()
+        self.assertTrue(self.user_a.is_verified)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_patch_new_email_resets_verification_blacklists_tokens_and_sends_mail(self):
+        """Reset is_verified, blacklist old refresh tokens, and send activation link."""
+        refresh = RefreshToken.for_user(self.user_a)
+        old_jti = refresh["jti"]
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
+        response = self.client.patch(
+            self.url, {"email": "alice.new@example.com"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user_a.refresh_from_db()
+        self.assertEqual(self.user_a.email, "alice.new@example.com")
+        self.assertFalse(self.user_a.is_verified)
+
+        outstanding = OutstandingToken.objects.filter(
+            user=self.user_a,
+            jti=old_jti
+        ).first()
+        self.assertIsNotNone(outstanding)
+        self.assertTrue(
+            BlacklistedToken.objects.filter(token=outstanding).exists()
+        )
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["alice.new@example.com"])
+        self.assertIn("/api/accounts/send-activation/confirm/", mail.outbox[0].body)
