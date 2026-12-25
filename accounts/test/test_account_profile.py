@@ -11,6 +11,7 @@ from rest_framework_simplejwt.token_blacklist.models import (
 )
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from favorites.models import FavoriteCity, WeatherAlert
 from locations.models import City
 
 User = get_user_model()
@@ -197,3 +198,24 @@ class AccountProfileAPITests(APITestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["alice.new@example.com"])
         self.assertIn("/api/accounts/send-activation/confirm/", mail.outbox[0].body)
+
+    # ------------------------------------------------------------------
+    # CROSS-APP INTEGRATION WITH ALERTS
+    # ------------------------------------------------------------------
+
+    def test_profile_preferred_units_applies_to_alert_list(self):
+        """Reflect updated preferred_units on GET /api/favorites/alerts/."""
+        fav = FavoriteCity.objects.create(user=self.user_a, city=self.city_berlin)
+        WeatherAlert.objects.create(
+            user=self.user_a,
+            favorite_city=fav,
+            alert_type=WeatherAlert.AlertType.HEAT,
+            temperature_c=30.0,
+        )
+
+        self.client.credentials(**auth_headers(self.user_a))
+        self.client.patch(self.url, {"preferred_units": "F"}, format="json")
+
+        alerts_res = self.client.get(reverse("favorite-alert-list"))
+        self.assertEqual(alerts_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(alerts_res.data[0]["temperature"], 86.0)
