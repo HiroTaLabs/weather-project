@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.cache import cache
 from django.test import override_settings
 from django.urls import reverse
@@ -94,3 +95,45 @@ class AccountProfileAPITests(APITestCase):
         self.assertTrue(response.data["is_verified"])
         self.assertIn("preferred_units", response.data)
         self.assertIn("email_weather_updates", response.data)
+
+    # ------------------------------------------------------------------
+    # UPDATE PREFERENCES, NAME & CITY
+    # ------------------------------------------------------------------
+
+    def test_patch_updates_name_city_and_weather_preferences(self):
+        """Update first/last name, city, and weather alert settings."""
+        self.client.credentials(**auth_headers(self.user_a))
+        payload = {
+            "first_name": "Alice",
+            "last_name": "Smith",
+            "city": self.city_tehran.id,
+            "preferred_units": "F",
+            "email_weather_updates": True,
+        }
+        response = self.client.patch(self.url, payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user_a.refresh_from_db()
+        self.user_a.profile.refresh_from_db()
+
+        self.assertEqual(self.user_a.first_name, "Alice")
+        self.assertEqual(self.user_a.last_name, "Smith")
+        self.assertEqual(self.user_a.profile.city_id, self.city_tehran.id)
+        self.assertEqual(self.user_a.profile.preferred_units, "F")
+        self.assertTrue(self.user_a.profile.email_weather_updates)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_patch_ignores_readonly_username_and_rejects_invalid_city(self):
+        """Keep username immutable and reject unknown city IDs with 400."""
+        self.client.credentials(**auth_headers(self.user_a))
+
+        res_username = self.client.patch(
+            self.url, {"username": "hacked"}, format="json"
+        )
+        self.assertEqual(res_username.status_code, status.HTTP_200_OK)
+        self.user_a.refresh_from_db()
+        self.assertEqual(self.user_a.username, "alice")
+
+        res_city = self.client.patch(self.url, {"city": 999999}, format="json")
+        self.assertEqual(res_city.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("city", res_city.data)
