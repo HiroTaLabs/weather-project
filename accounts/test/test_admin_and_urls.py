@@ -216,6 +216,11 @@ class AccountUrlsTest(TestCase):
         "token_obtain_pair": ({}, "token/", views.LoginApiView),
         "token_refresh": ({}, "token/refresh/", TokenRefreshView),
         "token_verify": ({}, "token/verify/", TokenVerifyView),
+        "profile": (
+            {},
+            "profile/",
+            views.ProfileRetrieveUpdateView,
+        )
     }
 
     def setUp(self):
