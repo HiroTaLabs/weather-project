@@ -58,7 +58,7 @@ class FavoriteCitySerializer(serializers.ModelSerializer):
         if user and user.is_authenticated and city is not None:
             if FavoriteCity.objects.filter(user=user, city=city).exists():
                 raise serializers.ValidationError(
-                    {"city": "This city is already in your favorites honey."}
+                    {"city": "This city is already in your favorites."}
                 )
 
         return attrs
@@ -88,7 +88,7 @@ class FavoriteCitySerializer(serializers.ModelSerializer):
             if count >= FavoriteCity.MAX_FAVORITES_PER_USER:
                 raise serializers.ValidationError(
                     f"You can save at most {FavoriteCity.MAX_FAVORITES_PER_USER} "
-                    "favorite cities darling."
+                    "favorite cities."
                 )
             try:
                 return FavoriteCity.objects.create(user=user, **validated_data)
