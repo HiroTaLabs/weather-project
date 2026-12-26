@@ -1,3 +1,5 @@
+import hashlib
+
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
 from django.urls import reverse
@@ -243,6 +245,38 @@ class ResetPasswordConfirmApiView(APIView):
 
         return Response(
             {"message": "Password has been reset successfully. You can now log in."},
+            status=status.HTTP_200_OK,
+        )
+
+    def get(self, request, *args, **kwargs):
+        """Validate the reset token and explain how to submit the new password."""
+        token = kwargs.get("token")
+        try:
+            validated_token = tokens.UntypedToken(token)
+            if validated_token.get("token_type") != "password_reset":
+                raise TokenError("Invalid token type.")
+            user = User.objects.get(id=validated_token["user_id"])
+            current_hash_snippet = hashlib.sha256(
+                user.password.encode("utf-8")
+            ).hexdigest()[:8]
+            if validated_token["pwd_hash"] != current_hash_snippet:
+                return Response(
+                    {"detail": "This reset link has already been used or is expired."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        except (TokenError, KeyError, User.DoesNotExist):
+            return Response(
+                {"detail": "Token is invalid or expired."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response(
+            {
+                "detail": (
+                    "Reset token is valid. Send a POST request to this URL "
+                    "with 'new_password' and 'confirm_password' to reset your password."
+                )
+            },
             status=status.HTTP_200_OK,
         )
 
