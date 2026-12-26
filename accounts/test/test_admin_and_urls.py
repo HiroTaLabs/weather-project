@@ -220,7 +220,7 @@ class AccountUrlsTest(TestCase):
             {},
             "profile/",
             views.ProfileRetrieveUpdateView,
-        )
+        ),
     }
 
     def setUp(self):

@@ -188,13 +188,10 @@ class AccountProfileAPITests(APITestCase):
         self.assertFalse(self.user_a.is_verified)
 
         outstanding = OutstandingToken.objects.filter(
-            user=self.user_a,
-            jti=old_jti
+            user=self.user_a, jti=old_jti
         ).first()
         self.assertIsNotNone(outstanding)
-        self.assertTrue(
-            BlacklistedToken.objects.filter(token=outstanding).exists()
-        )
+        self.assertTrue(BlacklistedToken.objects.filter(token=outstanding).exists())
 
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["alice.new@example.com"])

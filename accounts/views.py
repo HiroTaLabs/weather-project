@@ -25,7 +25,7 @@ from .serializers import (
     LogoutSerializer,
     ResetPasswordConfirmSerializer,
     SendActivationSerializer,
-    ProfileSerializer
+    ProfileSerializer,
 )
 
 from .models import Profile

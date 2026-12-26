@@ -322,6 +322,7 @@ class SendActivationSerializer(serializers.Serializer):
 
 class ProfileSerializer(serializers.ModelSerializer):
     """Read and update the authenticated user's profile and weather preferences."""
+
     username = serializers.CharField(source="user.username", read_only=True)
     email = serializers.EmailField(source="user.email", required=False)
     first_name = serializers.CharField(
@@ -333,9 +334,7 @@ class ProfileSerializer(serializers.ModelSerializer):
     is_verified = serializers.BooleanField(source="user.is_verified", read_only=True)
 
     city = serializers.PrimaryKeyRelatedField(
-        queryset=City.objects.all(),
-        required=False,
-        allow_null=True
+        queryset=City.objects.all(), required=False, allow_null=True
     )
     city_detail = WeatherCitySerializer(source="city", read_only=True)
 

@@ -18,10 +18,6 @@ class CityListView(generics.ListAPIView):
     search_fields = ["^name", "country"]
 
     def get_queryset(self):
-        return City.objects.only(
-            "id",
-            "name",
-            "country",
-            "lat",
-            "lon"
-        ).order_by("name", "id")
+        return City.objects.only("id", "name", "country", "lat", "lon").order_by(
+            "name", "id"
+        )

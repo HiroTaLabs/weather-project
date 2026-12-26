@@ -46,5 +46,5 @@ urlpatterns = [
     path("token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("token/verify/", TokenVerifyView.as_view(), name="token_verify"),
     # profile
-    path("profile/", views.ProfileRetrieveUpdateView.as_view(), name="profile")
+    path("profile/", views.ProfileRetrieveUpdateView.as_view(), name="profile"),
 ]
