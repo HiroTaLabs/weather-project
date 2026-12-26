@@ -330,7 +330,8 @@ class ProfileSerializer(serializers.ModelSerializer):
     last_name = serializers.CharField(
         source="user.last_name", required=False, allow_blank=True, max_length=150
     )
-    is_verified = serializers.EmailField(source="user.is_verified", read_only=True)
+    is_verified = serializers.BooleanField(source="user.is_verified", read_only=True)
+
     city = serializers.PrimaryKeyRelatedField(
         queryset=City.objects.all(),
         required=False,
