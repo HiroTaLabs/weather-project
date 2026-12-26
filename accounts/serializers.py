@@ -132,11 +132,13 @@ class ChangePasswordSerializer(serializers.Serializer):
     old_password = serializers.CharField(write_only=True, required=True)
     new_password = serializers.RegexField(
         regex=r"^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&_\-])[A-Za-z\d@$!%*?&_\-]{6,}$",
-        error_messages={"invalid": (
-            "Password must be at least 6 characters "
-            "long with at least one uppercase letter, "
-            "one number, and one symbol."
-        )},
+        error_messages={
+            "invalid": (
+                "Password must be at least 6 characters "
+                "long with at least one uppercase letter, "
+                "one number, and one symbol."
+            )
+        },
         write_only=True,
         required=True,
     )
@@ -214,11 +216,13 @@ class ResetPasswordConfirmSerializer(serializers.Serializer):
 
     new_password = serializers.RegexField(
         regex=r"^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&_\-])[A-Za-z\d@$!%*?&_\-]{6,}$",
-        error_messages={"invalid": (
-            "Password must be at least 6 characters "
-            "long with at least one uppercase letter, "
-            "one number, and one symbol."
-        )},
+        error_messages={
+            "invalid": (
+                "Password must be at least 6 characters "
+                "long with at least one uppercase letter, "
+                "one number, and one symbol."
+            )
+        },
         write_only=True,
         required=True,
     )
@@ -272,9 +276,7 @@ class ResetPasswordConfirmSerializer(serializers.Serializer):
             attrs["user"] = user
 
         except (TokenError, KeyError, User.DoesNotExist):
-            raise serializers.ValidationError(
-                {"token": "Token is invalid or expired."}
-            )
+            raise serializers.ValidationError({"token": "Token is invalid or expired."})
 
         return attrs
 
