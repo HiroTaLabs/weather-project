@@ -132,7 +132,7 @@ class ChangePasswordSerializer(serializers.Serializer):
 
     old_password = serializers.CharField(write_only=True, required=True)
     new_password = serializers.RegexField(
-        regex=r"^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{6,}$",
+        regex=r"^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&_\-])[A-Za-z\d@$!%*?&_\-]{6,}$",
         error_messages={"invalid": "Password must be at least 6 characters\
                         long with at least one uppercase letter,\
                         one number, and one symbol."},
@@ -212,7 +212,7 @@ class ResetPasswordConfirmSerializer(serializers.Serializer):
     """
 
     new_password = serializers.RegexField(
-        regex=r"^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&_\-])[A-Za-z\d@$!%*?&_\-]{6}$",
+        regex=r"^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&_\-])[A-Za-z\d@$!%*?&_\-]{6,}$",
         error_messages={"invalid": "Password must be at least 6 characters\
                 long with at least one uppercase letter,\
                     one number, and one symbol."},
