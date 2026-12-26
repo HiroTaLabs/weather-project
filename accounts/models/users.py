@@ -22,9 +22,9 @@ class CustomUserManager(BaseUserManager):
             The newly created user instance.
         """
         if not email:
-            raise ValueError("the email must be set sweetheart")
+            raise ValueError("the email must be set.")
         if not username:
-            raise ValueError("the username must be set sweetheart")
+            raise ValueError("the username must be set.")
         email = self.normalize_email(email)
         user = self.model(email=email, username=username, **extra_fields)
         user.set_password(password)
