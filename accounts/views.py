@@ -154,7 +154,7 @@ class ChangePasswordApiView(APIView):
         return Response(
             {
                 "status": "success",
-                "message": "Congratulations sweetheart, Password changed successfully",
+                "message": "Congratulations, Password changed successfully",
             },
             status=status.HTTP_200_OK,
         )
@@ -195,9 +195,9 @@ class ResetPasswordApiView(generics.GenericAPIView):
                 "reset-password-confirm", kwargs={"token": str(reset_token)}
             )
             send_mail(
-                "Weather API password reset, here's a reset link for you honey",
+                "Weather API password reset, here's a reset link for you",
                 request.build_absolute_uri(reset_path),
-                "from@example.com",
+                settings.DEFAULT_FROM_EMAIL,
                 [email],
                 fail_silently=False,
             )
@@ -206,8 +206,8 @@ class ResetPasswordApiView(generics.GenericAPIView):
             {
                 "details": (
                     "If an account exists for this email, a password reset "
-                    "message will be sent, be patient and check your email inbox,\
-                    sweetie. If you don't see it, please check your spam folder."
+                    "message will be sent, be patient and check your email inbox.\
+                    If you don't see it, please check your spam folder."
                 )
             },
             status=status.HTTP_200_OK,
@@ -317,7 +317,7 @@ class SendActivationApiView(APIView):
         send_mail(
             "Verify your Weather API email address",
             request.build_absolute_uri(activation_path),
-            "from@example.com",
+            settings.DEFAULT_FROM_EMAIL,
             [user.email],
             fail_silently=False,
         )
