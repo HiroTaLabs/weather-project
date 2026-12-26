@@ -97,7 +97,8 @@ class AccountProfileAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["username"], "alice")
         self.assertEqual(response.data["email"], "alice@example.com")
-        self.assertTrue(response.data["is_verified"])
+        self.assertIsInstance(response.data["is_verified"], bool)
+        self.assertIs(response.data["is_verified"], True)
         self.assertIn("preferred_units", response.data)
         self.assertIn("email_weather_updates", response.data)
 
