@@ -50,8 +50,7 @@ class SignUpSerializer(serializers.ModelSerializer):
         """
         if attrs.get("password") != attrs.get("password1"):
             raise serializers.ValidationError(
-                {"details": "passwords do not match honey,\
-                                please be my guest and try again"}
+                {"details": "passwords do not match, please try again"}
             )
 
         try:
@@ -237,9 +236,7 @@ class ResetPasswordConfirmSerializer(serializers.Serializer):
         """
         if attrs["new_password"] != attrs["confirm_password"]:
             raise serializers.ValidationError(
-                {"confirm_password": "confirm password do not\
-                                        match to New passwords darling,\
-                                        are you paying attention."}
+                {"confirm_password": "confirm password do not match to New passwords."}
             )
 
         new_password = attrs.get("new_password")
@@ -272,7 +269,7 @@ class ResetPasswordConfirmSerializer(serializers.Serializer):
 
         except (TokenError, KeyError, User.DoesNotExist):
             raise serializers.ValidationError(
-                {"token": "Token is invalid or expired, sorry dearest."}
+                {"token": "Token is invalid or expired."}
             )
 
         return attrs
@@ -314,7 +311,7 @@ class SendActivationSerializer(serializers.Serializer):
 
         if user.is_verified:
             raise serializers.ValidationError(
-                {"details": "This user is already verified, honey."}
+                {"details": "This user is already verified."}
             )
 
         return attrs
